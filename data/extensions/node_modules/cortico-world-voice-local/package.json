@@ -1,0 +1,45 @@
+{
+  "name": "cortico-world-voice-local",
+  "version": "0.1.1",
+  "type": "module",
+  "description": "给大肥鱼一个只在这台机器上用的小喇叭：点名要一句话的时候，合成、存盘、从音箱念出来。云端合成（BreezeBlue），不占你的显卡。",
+  "license": "MIT",
+  "author": "feiyu-momo",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "src",
+    "describe.json",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "cortico-world",
+    "cortico",
+    "coopanion",
+    "voice",
+    "local"
+  ],
+  "cortico": {
+    "kind": "world",
+    "api": 6,
+    "displayName": "大肥鱼的小喇叭",
+    "describe": "describe.json",
+    "tags": [
+      "voice",
+      "local",
+      "requires-key",
+      "unofficial-api"
+    ],
+    "locales": {
+      "en": {
+        "displayName": "Whale's Little Speaker",
+        "description": "Give the whale a little speaker that lives only on this machine: name a line, it is synthesized, saved, and played from your own speakers. Cloud-synthesized (BreezeBlue), no GPU needed."
+      }
+    }
+  }
+}
