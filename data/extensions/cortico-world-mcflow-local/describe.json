@@ -92,8 +92,7 @@
         "type": "object",
         "properties": {
           "project_id": { "type": "string", "minLength": 1 },
-          "detail": { "type": "object" },
-          "step_id": { "type": "string" }
+          "detail": { "type": "object" }
         },
         "required": ["project_id", "detail"],
         "additionalProperties": false

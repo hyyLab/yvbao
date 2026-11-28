@@ -103,7 +103,6 @@ export const TOOL_DECLS = [
       properties: {
         project_id: { type: 'string', minLength: 1 },
         detail: { type: 'object' },
-        step_id: { type: 'string' },
       },
       required: ['project_id', 'detail'],
       additionalProperties: false,
@@ -327,17 +326,8 @@ export class McFlowWorld {
     if (!args.detail || typeof args.detail !== 'object' || Array.isArray(args.detail)) {
       return fail('detail must be a JSON object');
     }
-    if (args.step_id !== undefined) {
-      if (typeof args.step_id !== 'string' || !this.db.getStep(args.step_id)) {
-        return fail('step_id must reference an existing step');
-      }
-      if (this.db.getStep(args.step_id).project_id !== args.project_id) {
-        return fail('step_id does not belong to project_id');
-      }
-    }
     const eventId = this.db.addEvent({
       projectId: args.project_id,
-      stepId: args.step_id ?? null,
       actor: 'controller',
       detail: args.detail,
     });
