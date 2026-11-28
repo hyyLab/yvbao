@@ -44,11 +44,17 @@ CREATE TABLE IF NOT EXISTS events (
   to_node    TEXT,
   actor      TEXT NOT NULL,
   detail     TEXT NOT NULL DEFAULT '{}',
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  push_state TEXT,
+  next_retry_at TEXT,
+  claimed_at TEXT
 );
+CREATE INDEX IF NOT EXISTS idx_events_push ON events(push_state, next_retry_at, event_id);
 `;
 
 export const nowIso = () => new Date().toISOString();
+/** 统一时钟源：SELECT 与领取共用同一 cutoff，避免 60s 阈值漂移。 */
+export const pushStaleCutoff = (staleMs = 60000) => new Date(Date.now() - staleMs).toISOString();
 export const newId = (prefix) => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
 export class ProjectDb {
@@ -56,8 +62,17 @@ export class ProjectDb {
     mkdirSync(dirname(dbPath), { recursive: true });
     this.db = new DatabaseSync(dbPath);
     this.db.exec(DDL);
-    // 老库迁移：补 pending_confirm_step_id 列（幂等）。
+    // 老库迁移：补列（幂等）。
     try { this.db.exec('ALTER TABLE projects ADD COLUMN pending_confirm_step_id TEXT'); } catch { /* 列已存在 */ }
+    for (const col of ['push_state', 'next_retry_at', 'claimed_at']) {
+      try { this.db.exec(`ALTER TABLE events ADD COLUMN ${col} TEXT`); } catch { /* 列已存在 */ }
+    }
+    try {
+      this.db.exec(`CREATE INDEX IF NOT EXISTS idx_events_push ON events(push_state, next_retry_at, event_id)`);
+      // 老事件从 detail JSON 回填状态列（json_extract 失败返回 NULL，不影响）。
+      this.db.exec(`UPDATE events SET push_state = json_extract(detail,'$.pushState') WHERE push_state IS NULL AND json_extract(detail,'$.type')='stage_push'`);
+      this.db.exec(`UPDATE events SET claimed_at = json_extract(detail,'$.deliveringAt') WHERE claimed_at IS NULL AND push_state='delivering'`);
+    } catch { /* json 不支持时跳过回填，新事件走新列 */ }
   }
 
   close() { try { this.db.close(); } catch { /* ignore */ } }
@@ -101,6 +116,10 @@ export class ProjectDb {
     return this.#get('SELECT * FROM steps WHERE project_id=? AND node=? ORDER BY seq DESC LIMIT 1', projectId, node);
   }
   stepsOf(projectId) { return this.#all('SELECT * FROM steps WHERE project_id=? ORDER BY seq', projectId); }
+  /** 最近一个已完成（PASS）的步骤，供 confirm 懒回填。 */
+  lastPassedStep(projectId) {
+    return this.#get("SELECT * FROM steps WHERE project_id=? AND status='PASS' ORDER BY updated_at DESC, seq DESC LIMIT 1", projectId);
+  }
   updateStep(id, fields) {
     const keys = Object.keys(fields);
     if (!keys.length) return this.getStep(id);
@@ -109,10 +128,10 @@ export class ProjectDb {
     return this.getStep(id);
   }
 
-  addEvent({ projectId, stepId = null, fromNode = null, toNode = null, actor, detail = {} }) {
+  addEvent({ projectId, stepId = null, fromNode = null, toNode = null, actor, detail = {}, pushState = null, nextRetryAt = null }) {
     const t = nowIso();
-    const r = this.#run(`INSERT INTO events(project_id,step_id,from_node,to_node,actor,detail,created_at)
-                         VALUES(?,?,?,?,?,?,?)`, projectId, stepId, fromNode, toNode, actor, JSON.stringify(detail), t);
+    const r = this.#run(`INSERT INTO events(project_id,step_id,from_node,to_node,actor,detail,created_at,push_state,next_retry_at)
+                         VALUES(?,?,?,?,?,?,?,?,?)`, projectId, stepId, fromNode, toNode, actor, JSON.stringify(detail), t, pushState, nextRetryAt);
     return Number(r.lastInsertRowid);
   }
   eventsOf(projectId, limit = 200) {
@@ -132,18 +151,32 @@ export class ProjectDb {
   updateEventDetail(id, detail) {
     this.#run('UPDATE events SET detail=? WHERE event_id=?', JSON.stringify(detail), id);
   }
-  /** 未推送成功的阶段事件（pending / failed / 超时 delivering），供下次 tick 补发。 */
-  getPendingPushes(limit = 50, staleMs = 60000) {
-    const rows = this.#all(`SELECT * FROM events WHERE actor='system' ORDER BY event_id ASC LIMIT ?`, limit);
-    const cutoff = Date.now() - staleMs;
-    return rows.filter((r) => {
-      try {
-        const d = JSON.parse(r.detail);
-        if (d.type !== 'stage_push' || d.pushState === 'sent') return false;
-        if (d.pushState === 'delivering') return !d.deliveringAt || Date.parse(d.deliveringAt) < cutoff;
-        return true; // pending / failed
-      } catch { return false; }
-    });
+  /** 领取阶段推送：原子写 delivering + claimed_at（统一时钟源由调用方传）。 */
+  claimPush(id, claimedAt) {
+    this.#run(`UPDATE events SET detail=json_set(detail,'$.pushState','delivering','$.deliveringAt',?),
+               push_state='delivering', claimed_at=? WHERE event_id=? AND push_state<>'sent'`, claimedAt, claimedAt, id);
+  }
+  /** 完成阶段推送：sent / failed（failed 带 next_retry_at 退避）。 */
+  finishPush(id, state, { nextRetryAt = null, detail = null } = {}) {
+    if (detail) {
+      this.#run(`UPDATE events SET detail=?, push_state=?, next_retry_at=?, claimed_at=NULL WHERE event_id=?`,
+        JSON.stringify(detail), state, nextRetryAt, id);
+    } else {
+      this.#run(`UPDATE events SET push_state=?, next_retry_at=?, claimed_at=NULL WHERE event_id=?`, state, nextRetryAt, id);
+    }
+  }
+  /** 过滤下推 SQL：pending / failed(退避到期) / delivering(超时)，过滤后再 LIMIT。 */
+  getPendingPushes(limit = 100, staleMs = 60000) {
+    const now = nowIso();
+    const cutoff = pushStaleCutoff(staleMs); // 与领取处同一时钟源
+    return this.#all(`SELECT * FROM events
+      WHERE actor='system' AND (
+        (push_state IN ('pending','failed') AND (next_retry_at IS NULL OR next_retry_at <= ?))
+        OR (push_state='delivering' AND (claimed_at IS NULL OR claimed_at < ?))
+        OR (push_state IS NULL AND json_extract(detail,'$.type')='stage_push'
+            AND COALESCE(json_extract(detail,'$.pushState'),'pending') IN ('pending','failed'))
+      )
+      ORDER BY event_id ASC LIMIT ?`, now, cutoff, limit);
   }
   runningProjects() { return this.#all("SELECT * FROM projects WHERE status='RUNNING'"); }
 }

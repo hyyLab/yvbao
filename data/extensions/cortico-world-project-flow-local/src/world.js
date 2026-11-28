@@ -2,7 +2,7 @@
  * 项目完整性状态机 World。
  * 边界：只管项目状态机与自己的库；发消息/开窗口归 agent，通知渠道归 notify_route，派活库只读关联。
  */
-import { ProjectDb, nowIso, newId } from './db.js';
+import { ProjectDb, nowIso, newId, pushStaleCutoff } from './db.js';
 import { TASK, PROJECT, STEP, normalizeTaskStatus, deriveProjectStatus } from './states.js';
 import {
   NODES, FLOW_BY_NODE, JUDGES, parseCollect,
@@ -196,19 +196,41 @@ export class ProjectFlowWorld {
     return { text: j({ ok: true, projects: this.db.listProjects() }) };
   }
 
+  /**
+   * 双读懒回填：优先读 pending_confirm_step_id；为空（老项目）时查最近 PASS 步骤，
+   * 当场写回该列（之后读到的就是确定值）。绝不退回 current_step_id（下一步）。
+   */
+  #resolveConfirmStep(p) {
+    if (p.pending_confirm_step_id && this.db.getStep(p.pending_confirm_step_id)) {
+      return p.pending_confirm_step_id;
+    }
+    const passed = this.db.lastPassedStep(p.project_id);
+    if (passed) {
+      this.db.updateProject(p.project_id, { pending_confirm_step_id: passed.step_id });
+      return passed.step_id;
+    }
+    return null;
+  }
+
+  /** 统一确认逻辑：stepId 由入口显式传入，人工/AUTO/超时都收敛到这里。 */
+  #confirmStep(p, stepId, actor) {
+    if (!stepId) return { ok: false, reason: '无法确定待确认步骤' };
+    this.db.updateProject(p.project_id, { status: deriveProjectStatus({
+      steps: this.db.stepsOf(p.project_id), allPassed: false, waitingConfirm: false,
+    }) });
+    this.db.addEvent({ projectId: p.project_id, stepId, actor,
+      detail: { type: 'confirm', meaning: '节点确认通过', from: 'WAITING_CONFIRM', actor } });
+    this.db.updateProject(p.project_id, { pending_confirm_step_id: null });
+    return { ok: true, confirmed: stepId, project_status: PROJECT.RUNNING };
+  }
+
   #confirm(a) {
     const p = this.db.getProject(a.project_id);
     if (!p) return fail('项目不存在');
     if (p.status !== PROJECT.WAITING_CONFIRM) return fail(`项目不在 WAITING_CONFIRM（当前 ${p.status}）`);
-    // PASS 只表示节点完成；确认通过走项目层状态推导，不复用 PASS。
-    this.db.updateProject(p.project_id, { status: deriveProjectStatus({
-      steps: this.db.stepsOf(p.project_id), allPassed: false, waitingConfirm: false,
-    }) });
-    const confirmedStep = p.pending_confirm_step_id || p.current_step_id;
-    this.db.addEvent({ projectId: p.project_id, stepId: confirmedStep,
-      actor: 'manual', detail: { type: 'confirm', meaning: '节点确认通过', from: 'WAITING_CONFIRM' } });
-    this.db.updateProject(p.project_id, { pending_confirm_step_id: null });
-    return { text: j({ ok: true, confirmed: confirmedStep, project_status: PROJECT.RUNNING }) };
+    const result = this.#confirmStep(p, this.#resolveConfirmStep(p), 'manual');
+    if (!result.ok) return fail(result.reason);
+    return { text: j(result) };
   }
 
   #cancel(a) {
@@ -227,7 +249,8 @@ export class ProjectFlowWorld {
     if (this.db.eventExists({ projectId: project.project_id, stepId: step?.step_id || '', toNode, type: 'stage_push', round })) return;
     const text = stagePushText({ project, fromNode, toNode, step, decision, failed });
     const eventId = this.db.addEvent({ projectId: project.project_id, stepId: step?.step_id, fromNode, toNode,
-      actor: 'system', detail: { type: 'stage_push', key, round, text, pushState: 'pending', attempts: 0 } });
+      actor: 'system', detail: { type: 'stage_push', key, round, text, pushState: 'pending', attempts: 0 },
+      pushState: 'pending' });
     void this.#deliverStagePush(eventId);
   }
 
@@ -241,20 +264,23 @@ export class ProjectFlowWorld {
       if (!ev) return { ok: false, reason: 'event missing' };
       let detail;
       try { detail = JSON.parse(ev.detail); } catch { return { ok: false, reason: 'bad detail' }; }
-      if (detail.pushState === 'sent') return { ok: true, skipped: true };
-      if (detail.pushState === 'delivering' && detail.deliveringAt && Date.now() - Date.parse(detail.deliveringAt) < 60000) {
+      if (ev.push_state === 'sent' || detail.pushState === 'sent') return { ok: true, skipped: true };
+      // 统一时钟源：SELECT 与领取共用 pushStaleCutoff，60s 阈值不漂移。
+      const cutoff = pushStaleCutoff();
+      if ((ev.push_state === 'delivering' || detail.pushState === 'delivering')
+          && ev.claimed_at && ev.claimed_at >= cutoff) {
         return { ok: true, skipped: true, reason: 'delivering by another tick' };
       }
-      // 原子领取：落 delivering 状态，未落成功则不投。
-      detail.pushState = 'delivering';
-      detail.deliveringAt = nowIso();
-      detail.attempts = Number(detail.attempts || 0) + 1;
-      this.db.updateEventDetail(eventId, detail);
-      // 再读一次，确认领取落库（单机单实例，防 DB 写入失败仍投递）。
-      const claimed = JSON.parse(this.db.getEvent(eventId).detail);
-      if (claimed.pushState !== 'delivering' || claimed.deliveringAt !== detail.deliveringAt) {
+      // 原子领取：claimPush 同步写列和 detail，claimed_at 用统一时钟。
+      const claimedAt = nowIso();
+      this.db.claimPush(eventId, claimedAt);
+      const claimed = this.db.getEvent(eventId);
+      if (claimed.push_state !== 'delivering' || claimed.claimed_at !== claimedAt) {
         return { ok: true, skipped: true, reason: 'claim lost' };
       }
+      detail.pushState = 'delivering';
+      detail.deliveringAt = claimedAt;
+      detail.attempts = Number(detail.attempts || 0) + 1;
       try {
         if (!this.host?.pushEvent) throw new Error('host.pushEvent 不可用');
         await this.host.pushEvent({
@@ -267,17 +293,21 @@ export class ProjectFlowWorld {
         });
         detail.pushState = 'sent';
         detail.sentAt = nowIso();
-        this.db.updateEventDetail(eventId, detail);
+        this.db.finishPush(eventId, 'sent', { detail });
         return { ok: true, attempts: detail.attempts };
       } catch (err) {
         detail.pushState = 'failed';
         detail.pushError = String(err?.message || err).slice(0, 300);
         detail.failedAt = nowIso();
-        this.db.updateEventDetail(eventId, detail);
+        // 指数退避：1s, 2s, 4s ... 上限 5min；failed 不无限占满补发窗口。
+        const backoffMs = Math.min(300000, 1000 * (2 ** Math.min(detail.attempts - 1, 9)));
+        const nextRetryAt = new Date(Date.now() + backoffMs).toISOString();
+        detail.nextRetryAt = nextRetryAt;
+        this.db.finishPush(eventId, 'failed', { nextRetryAt, detail });
         this.db.addEvent({ projectId: ev.project_id, stepId: ev.step_id, fromNode: ev.from_node, toNode: ev.to_node,
           actor: 'system', detail: { type: 'stage_push_failed', stageEventId: eventId,
-            node: ev.to_node, error: detail.pushError, attempts: detail.attempts } });
-        return { ok: false, reason: detail.pushError, attempts: detail.attempts };
+            node: ev.to_node, error: detail.pushError, attempts: detail.attempts, nextRetryAt } });
+        return { ok: false, reason: detail.pushError, attempts: detail.attempts, nextRetryAt };
       }
     } finally {
       this.pushLocks.delete(eventId);
@@ -286,7 +316,7 @@ export class ProjectFlowWorld {
 
   /** 下次 tick 补发未成功的阶段推送。 */
   async #retryPendingPushes() {
-    const pending = this.db.getPendingPushes(50);
+    const pending = this.db.getPendingPushes(100);
     const out = [];
     for (const ev of pending) out.push({ eventId: ev.event_id, ...await this.#deliverStagePush(ev.event_id) });
     return out;
@@ -345,9 +375,10 @@ export class ProjectFlowWorld {
     // WAITING_CONFIRM 是项目层状态，不是步骤层；步骤层 PASS 已表示节点完成。
     if (p.status === PROJECT.WAITING_CONFIRM) {
       if (mode === 'AUTO') {
-        this.db.updateProject(p.project_id, { status: PROJECT.RUNNING });
-        this.db.addEvent({ projectId: p.project_id, actor: 'system', detail: { type: 'auto-confirm', from: 'WAITING_CONFIRM' } });
-        return { project: p.project_id, action: 'auto-confirm', node: st.node };
+        // AUTO 不自己推导，显式传当前刚完成的 step；统一走 confirmStep。
+        const stepId = p.pending_confirm_step_id || st.step_id;
+        this.#confirmStep(p, stepId, 'auto');
+        return { project: p.project_id, action: 'auto-confirm', node: st.node, confirmed: stepId };
       }
       return { project: p.project_id, skip: 'waiting_confirm', node: st.node };
     }
