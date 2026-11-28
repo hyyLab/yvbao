@@ -97,6 +97,8 @@ export class McFlowDb {
     for (const [table, columns] of Object.entries(LEGACY_COLUMNS)) {
       ensureColumns(this.db, table, columns);
     }
+    // An ALTER-added event_id is not AUTOINCREMENT; backfill it from SQLite rowid.
+    this.db.exec('UPDATE events SET event_id = rowid WHERE event_id IS NULL');
     this.db.exec('CREATE INDEX IF NOT EXISTS idx_mc_steps_project_seq ON steps(project_id, seq)');
     this.db.exec('CREATE INDEX IF NOT EXISTS idx_mc_events_project_event ON events(project_id, event_id DESC)');
   }
@@ -192,7 +194,10 @@ export class McFlowDb {
       'INSERT INTO events(project_id,step_id,actor,detail,created_at) VALUES(?,?,?,?,?)',
       projectId, stepId, actor, JSON.stringify(detail), nowIso(),
     );
-    return Number(result.lastInsertRowid);
+    const eventId = Number(result.lastInsertRowid);
+    // On migrated tables event_id may be a plain column rather than an autoincrement PK.
+    this.#run('UPDATE events SET event_id=? WHERE rowid=? AND event_id IS NULL', eventId, eventId);
+    return eventId;
   }
 
   eventsOf(projectId, limit = 50) {
