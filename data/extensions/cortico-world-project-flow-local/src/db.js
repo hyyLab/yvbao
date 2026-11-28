@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS projects (
   branch          TEXT NOT NULL,
   status          TEXT NOT NULL,
   current_step_id TEXT,
+  pending_confirm_step_id TEXT,
   created_at      TEXT NOT NULL,
   updated_at      TEXT NOT NULL
 );
@@ -55,6 +56,8 @@ export class ProjectDb {
     mkdirSync(dirname(dbPath), { recursive: true });
     this.db = new DatabaseSync(dbPath);
     this.db.exec(DDL);
+    // 老库迁移：补 pending_confirm_step_id 列（幂等）。
+    try { this.db.exec('ALTER TABLE projects ADD COLUMN pending_confirm_step_id TEXT'); } catch { /* 列已存在 */ }
   }
 
   close() { try { this.db.close(); } catch { /* ignore */ } }
@@ -129,12 +132,17 @@ export class ProjectDb {
   updateEventDetail(id, detail) {
     this.#run('UPDATE events SET detail=? WHERE event_id=?', JSON.stringify(detail), id);
   }
-  /** 未推送成功的阶段事件（pending / failed），供下次 tick 补发。 */
-  getPendingPushes(limit = 50) {
+  /** 未推送成功的阶段事件（pending / failed / 超时 delivering），供下次 tick 补发。 */
+  getPendingPushes(limit = 50, staleMs = 60000) {
     const rows = this.#all(`SELECT * FROM events WHERE actor='system' ORDER BY event_id ASC LIMIT ?`, limit);
+    const cutoff = Date.now() - staleMs;
     return rows.filter((r) => {
-      try { const d = JSON.parse(r.detail); return d.type === 'stage_push' && d.pushState !== 'sent'; }
-      catch { return false; }
+      try {
+        const d = JSON.parse(r.detail);
+        if (d.type !== 'stage_push' || d.pushState === 'sent') return false;
+        if (d.pushState === 'delivering') return !d.deliveringAt || Date.parse(d.deliveringAt) < cutoff;
+        return true; // pending / failed
+      } catch { return false; }
     });
   }
   runningProjects() { return this.#all("SELECT * FROM projects WHERE status='RUNNING'"); }

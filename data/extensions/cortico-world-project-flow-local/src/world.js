@@ -126,6 +126,8 @@ export class ProjectFlowWorld {
     this.db = null;
     // per-project tick 单飞锁：进程内单实例，内存锁足够。
     this.tickLocks = new Set();
+    // 阶段推送领取锁：防止首推与补发并发重复投递。
+    this.pushLocks = new Set();
   }
 
   id = ID;
@@ -168,6 +170,9 @@ export class ProjectFlowWorld {
     if (!p) return fail('项目不存在');
     if (p.status !== PROJECT.RUNNING) return fail(`项目状态 ${p.status}，不能拆解`);
     if (!Array.isArray(a.steps) || !a.steps.length) return fail('steps 不能为空');
+    // 幂等：项目已有步骤就拒绝重复拆解，避免 seq 从 1 重来、步骤重复。
+    const existing = this.db.stepsOf(p.project_id);
+    if (existing.length) return fail(`项目已有 ${existing.length} 个步骤，不能重复拆解；如需修改请逐步骤调整`);
     let seq = 0;
     for (const s of a.steps) {
       const flow = FLOW_BY_NODE[s.node];
@@ -199,9 +204,11 @@ export class ProjectFlowWorld {
     this.db.updateProject(p.project_id, { status: deriveProjectStatus({
       steps: this.db.stepsOf(p.project_id), allPassed: false, waitingConfirm: false,
     }) });
-    this.db.addEvent({ projectId: p.project_id, stepId: p.current_step_id,
+    const confirmedStep = p.pending_confirm_step_id || p.current_step_id;
+    this.db.addEvent({ projectId: p.project_id, stepId: confirmedStep,
       actor: 'manual', detail: { type: 'confirm', meaning: '节点确认通过', from: 'WAITING_CONFIRM' } });
-    return { text: j({ ok: true, confirmed: p.current_step_id, project_status: PROJECT.RUNNING }) };
+    this.db.updateProject(p.project_id, { pending_confirm_step_id: null });
+    return { text: j({ ok: true, confirmed: confirmedStep, project_status: PROJECT.RUNNING }) };
   }
 
   #cancel(a) {
@@ -224,37 +231,56 @@ export class ProjectFlowWorld {
     void this.#deliverStagePush(eventId);
   }
 
-  /** 实际投递一次；成功写 sent，失败写 failed+error（不吞异常）。 */
+  /** 实际投递一次；领取后 delivering→sent/failed，领取失败直接跳过（防重复投递）。 */
   async #deliverStagePush(eventId) {
-    const ev = this.db.getEvent(eventId);
-    if (!ev) return { ok: false, reason: 'event missing' };
-    let detail;
-    try { detail = JSON.parse(ev.detail); } catch { return { ok: false, reason: 'bad detail' }; }
-    if (detail.pushState === 'sent') return { ok: true, skipped: true };
-    detail.attempts = Number(detail.attempts || 0) + 1;
+    // 内存锁：首推与补发同进程并发时，只有一个能领取。
+    if (this.pushLocks.has(eventId)) return { ok: true, skipped: true, reason: 'already delivering' };
+    this.pushLocks.add(eventId);
     try {
-      if (!this.host?.pushEvent) throw new Error('host.pushEvent 不可用');
-      await this.host.pushEvent({
-        type: 'project-flow.stage',
-        ts: nowIso(),
-        source: this.id,
-        origin: 'internal',
-        senderKey: this.id,
-        text: `[项目阶段推送]\n${detail.text || ''}\n请调 notify_route({sensitivity:'normal'}) 决定渠道后投递给老大。`,
-      });
-      detail.pushState = 'sent';
-      detail.sentAt = nowIso();
+      const ev = this.db.getEvent(eventId);
+      if (!ev) return { ok: false, reason: 'event missing' };
+      let detail;
+      try { detail = JSON.parse(ev.detail); } catch { return { ok: false, reason: 'bad detail' }; }
+      if (detail.pushState === 'sent') return { ok: true, skipped: true };
+      if (detail.pushState === 'delivering' && detail.deliveringAt && Date.now() - Date.parse(detail.deliveringAt) < 60000) {
+        return { ok: true, skipped: true, reason: 'delivering by another tick' };
+      }
+      // 原子领取：落 delivering 状态，未落成功则不投。
+      detail.pushState = 'delivering';
+      detail.deliveringAt = nowIso();
+      detail.attempts = Number(detail.attempts || 0) + 1;
       this.db.updateEventDetail(eventId, detail);
-      return { ok: true, attempts: detail.attempts };
-    } catch (err) {
-      detail.pushState = 'failed';
-      detail.pushError = String(err?.message || err).slice(0, 300);
-      detail.failedAt = nowIso();
-      this.db.updateEventDetail(eventId, detail);
-      this.db.addEvent({ projectId: ev.project_id, stepId: ev.step_id, fromNode: ev.from_node, toNode: ev.to_node,
-        actor: 'system', detail: { type: 'stage_push_failed', stageEventId: eventId,
-          node: ev.to_node, error: detail.pushError, attempts: detail.attempts } });
-      return { ok: false, reason: detail.pushError, attempts: detail.attempts };
+      // 再读一次，确认领取落库（单机单实例，防 DB 写入失败仍投递）。
+      const claimed = JSON.parse(this.db.getEvent(eventId).detail);
+      if (claimed.pushState !== 'delivering' || claimed.deliveringAt !== detail.deliveringAt) {
+        return { ok: true, skipped: true, reason: 'claim lost' };
+      }
+      try {
+        if (!this.host?.pushEvent) throw new Error('host.pushEvent 不可用');
+        await this.host.pushEvent({
+          type: 'project-flow.stage',
+          ts: nowIso(),
+          source: this.id,
+          origin: 'internal',
+          senderKey: this.id,
+          text: `[项目阶段推送]\n${detail.text || ''}\n请调 notify_route({sensitivity:'normal'}) 决定渠道后投递给老大。`,
+        });
+        detail.pushState = 'sent';
+        detail.sentAt = nowIso();
+        this.db.updateEventDetail(eventId, detail);
+        return { ok: true, attempts: detail.attempts };
+      } catch (err) {
+        detail.pushState = 'failed';
+        detail.pushError = String(err?.message || err).slice(0, 300);
+        detail.failedAt = nowIso();
+        this.db.updateEventDetail(eventId, detail);
+        this.db.addEvent({ projectId: ev.project_id, stepId: ev.step_id, fromNode: ev.from_node, toNode: ev.to_node,
+          actor: 'system', detail: { type: 'stage_push_failed', stageEventId: eventId,
+            node: ev.to_node, error: detail.pushError, attempts: detail.attempts } });
+        return { ok: false, reason: detail.pushError, attempts: detail.attempts };
+      }
+    } finally {
+      this.pushLocks.delete(eventId);
     }
   }
 
@@ -384,14 +410,20 @@ export class ProjectFlowWorld {
     const task = findLatestTask(stt.stdout, agent, taskId);
     if (!task) return { project: p.project_id, skip: 'own task not in --status', node: st.node, taskId };
 
-    const taskState = normalizeTaskStatus(task.status);
+    let taskState = normalizeTaskStatus(task.status);
     if (taskState === TASK.RUNNING) return { project: p.project_id, skip: 'task running', node: st.node, taskId };
     if (taskState === TASK.FAILED) {
-      // FAILED = 等回复超时，不重派；harvest 补收，补收前先跳过。
+      // FAILED = 等回复超时，不重派；harvest 补收成功后必须重查状态，
+      // 否则仍拿旧 FAILED 判定走异常分支，任务永远进不了 collect。
       const hv = await cliQuery({ py: this.cfg.dispatchTaskPy, script: this.cfg.dispatchTaskScript, args: ['--harvest', '--json'] });
       if (!/HARVESTED/.test(hv.stdout) || !hv.stdout.includes(taskId)) {
         return { project: p.project_id, skip: 'failed, harvest pending', node: st.node, taskId };
       }
+      const recheck = await cliQuery({ py: this.cfg.dispatchTaskPy, script: this.cfg.dispatchTaskScript, args: ['--status'] });
+      const refreshed = findLatestTask(recheck.stdout, agent, taskId);
+      if (refreshed) taskState = normalizeTaskStatus(refreshed.status);
+      this.db.addEvent({ projectId: p.project_id, stepId: st.step_id, actor: 'system',
+        detail: { type: 'harvest_recheck', raw: refreshed?.rawStatus || task.rawStatus, normalized: taskState } });
     }
     if (taskState !== TASK.REVIEW) {
       this.db.updateStep(st.step_id, { status: 'FAILED', error: `task state ${task.rawStatus || task.status}` });
@@ -424,7 +456,8 @@ export class ProjectFlowWorld {
       }
       await this.#setCurrent(p, st.step_id, next, st.round);
       if (mode === 'COLLAB') {
-        this.db.updateProject(p.project_id, { status: PROJECT.WAITING_CONFIRM });
+        // 待确认的是刚完成的步骤，不是 #setCurrent 更新后的下一步。
+        this.db.updateProject(p.project_id, { status: PROJECT.WAITING_CONFIRM, pending_confirm_step_id: st.step_id });
       }
       return { project: p.project_id, action: 'advanced', from: st.node, to: next, mode };
     }
@@ -472,11 +505,12 @@ export class ProjectFlowWorld {
 
   async #loopBack(p, st, node, reason = '') {
     const next = await this.#setCurrent(p, st.step_id, node, st.round + 1);
-    const oldPayload = JSON.parse(st.payload || '{}');
-    // 原任务只落一次；失败原因另存，信封【本轮任务】永远取 originalTask。
+    // 以目标步骤自己的 payload 为基础：跨节点回退（REVIEW/FINAL_REVIEW/FIELD_CHECK→DEBATE）
+    // 不能拿失败步骤的 task/require 覆盖目标步骤原有任务。
+    const targetPayload = JSON.parse(next.payload || '{}');
     const newPayload = {
-      ...oldPayload,
-      originalTask: oldPayload.originalTask || oldPayload.task,
+      ...targetPayload,
+      originalTask: targetPayload.originalTask || targetPayload.task,
       failReason: reason || '',
     };
     this.db.updateStep(next.step_id, { status: STEP.PENDING, round: st.round + 1,
