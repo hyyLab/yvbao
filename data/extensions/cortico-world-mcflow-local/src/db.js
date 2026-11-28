@@ -1,4 +1,4 @@
-﻿/**
+/**
  * SQLite persistence for the main-controller flow ledger.
  * The database is isolated at dataDir/mcflow.sqlite3.
  */
@@ -197,7 +197,10 @@ export class McFlowDb {
         insert.run(stepId, projectId, i + 1, item.title, item.agent ?? null, now, now);
         created.push(stepId);
       }
-      eventInsert.run(projectId, null, 'controller', JSON.stringify(eventDetail), now);
+      const eventResult = eventInsert.run(projectId, null, 'controller', JSON.stringify(eventDetail), now);
+      const eventId = Number(eventResult.lastInsertRowid);
+      // Preserve event ordering on legacy tables where event_id was added by ALTER TABLE.
+      this.#run('UPDATE events SET event_id=? WHERE rowid=? AND event_id IS NULL', eventId, eventId);
       this.db.exec('COMMIT');
     } catch (error) {
       this.db.exec('ROLLBACK');
@@ -205,6 +208,7 @@ export class McFlowDb {
     }
     return created.map((id) => this.#get('SELECT * FROM steps WHERE step_id=?', id));
   }
+
   getStep(stepId) {
     return this.#get('SELECT * FROM steps WHERE step_id=?', stepId);
   }
