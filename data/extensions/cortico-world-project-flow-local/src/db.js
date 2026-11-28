@@ -66,8 +66,9 @@ export class ProjectDb {
   createProject({ name, goal, repo, branch }) {
     const id = newId('prj');
     const t = nowIso();
+    // 项目层只有 RUNNING / WAITING_CONFIRM / DONE；CREATED/DECOMPOSING 降为事件。
     this.#run(`INSERT INTO projects(project_id,name,goal,repo,branch,status,created_at,updated_at)
-               VALUES(?,?,?,?,?,'CREATED',?,?)`, id, name, goal, repo, branch, t, t);
+               VALUES(?,?,?,?,?,'RUNNING',?,?)`, id, name, goal, repo, branch, t, t);
     return this.getProject(id);
   }
 
@@ -118,6 +119,18 @@ export class ProjectDb {
     const rows = this.#all(`SELECT detail FROM events WHERE project_id=? AND step_id=? AND to_node=? AND actor='system'`,
       projectId, stepId, toNode);
     return rows.some((r) => { try { return JSON.parse(r.detail).type === type; } catch { return false; } });
+  }
+  getEvent(id) { return this.#get('SELECT * FROM events WHERE event_id=?', id); }
+  updateEventDetail(id, detail) {
+    this.#run('UPDATE events SET detail=? WHERE event_id=?', JSON.stringify(detail), id);
+  }
+  /** 未推送成功的阶段事件（pending / failed），供下次 tick 补发。 */
+  getPendingPushes(limit = 50) {
+    const rows = this.#all(`SELECT * FROM events WHERE actor='system' ORDER BY event_id ASC LIMIT ?`, limit);
+    return rows.filter((r) => {
+      try { const d = JSON.parse(r.detail); return d.type === 'stage_push' && d.pushState !== 'sent'; }
+      catch { return false; }
+    });
   }
   runningProjects() { return this.#all("SELECT * FROM projects WHERE status='RUNNING'"); }
 }
