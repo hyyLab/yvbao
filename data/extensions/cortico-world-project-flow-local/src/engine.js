@@ -115,8 +115,9 @@ export const JUDGES = {
   },
 };
 
-export function makePromptEnvelope({ project, step, conclusion, task, require }) {
+export function makePromptEnvelope({ project, step, conclusion, task, originalTask, failReason, require }) {
   const flow = FLOW_BY_NODE[step.node] || {};
+  const actualTask = originalTask || task;
   return [
     `【项目】${project.project_id} / ${project.name}`,
     `【仓库】${project.repo}`,
@@ -124,7 +125,8 @@ export function makePromptEnvelope({ project, step, conclusion, task, require })
     `【轮次】${step.round}`,
     `【本节点】${step.node}`,
     `【之前结论】${conclusion || '（无）'}`,
-    `【本轮任务】${task}`,
+    `【本轮任务】${actualTask}`,
+    ...(failReason ? [`【失败原因】${failReason}`] : []),
     `【产出要求】${require || '给出可审计结论'}`,
     `【目标窗口】${flow.agent || 'LOCAL'}，请在新开的该 agent 窗口中完成，不要复用旧会话`,
   ].join('\n');
@@ -188,7 +190,10 @@ export function dispatch({ py, script, agent, promptText, dataDir, timeoutMs = 1
       } catch (err) { finish(-1, String(err)); return; }
       let child;
       try {
-        child = spawn(py, [script, agent, `--prompt-file=${file}`, '--bg'], { windowsHide: true });
+        child = spawn(py, [script, agent, `--prompt-file=${file}`, '--bg'], {
+          windowsHide: true,
+          env: { ...process.env, PYTHONIOENCODING: 'utf-8' },
+        });
       } catch (err) {
         settled = true;
         resolve({ code: -1, stdout: '', stderr: `spawn failed: ${String(err.message || err)}`, killed: false, promptFile: file, taskId: null });
@@ -215,7 +220,12 @@ export function cliQuery({ py, script, args, timeoutMs = 20000 }) {
     let settled = false;
     let stdout = '', stderr = '';
     let child;
-    try { child = spawn(py, [script, ...args], { windowsHide: true }); }
+    try {
+      child = spawn(py, [script, ...args], {
+        windowsHide: true,
+        env: { ...process.env, PYTHONIOENCODING: 'utf-8' },
+      });
+    }
     catch (err) { resolve({ code: -1, stdout: '', stderr: `spawn failed: ${String(err.message || err)}` }); return; }
     const timer = setTimeout(() => { try { child.kill(); } catch {} finish(-1); }, timeoutMs);
     function finish(code) {

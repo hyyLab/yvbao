@@ -214,12 +214,13 @@ export class ProjectFlowWorld {
 
   /** 阶段推送：落库是记账（不能丢），推送失败写事件日志，下次 tick 补发。 */
   #stagePush(project, step, fromNode, toNode, decision, failed) {
-    const key = `${step?.step_id || ''}-${toNode}-stage_push`;
+    const round = step?.round ?? 0;
+    const key = `${step?.step_id || ''}-${toNode}-r${round}-stage_push`;
     if (!toNode) return;
-    if (this.db.eventExists({ projectId: project.project_id, stepId: step?.step_id || '', toNode, type: 'stage_push' })) return;
+    if (this.db.eventExists({ projectId: project.project_id, stepId: step?.step_id || '', toNode, type: 'stage_push', round })) return;
     const text = stagePushText({ project, fromNode, toNode, step, decision, failed });
     const eventId = this.db.addEvent({ projectId: project.project_id, stepId: step?.step_id, fromNode, toNode,
-      actor: 'system', detail: { type: 'stage_push', key, text, pushState: 'pending', attempts: 0 } });
+      actor: 'system', detail: { type: 'stage_push', key, round, text, pushState: 'pending', attempts: 0 } });
     void this.#deliverStagePush(eventId);
   }
 
@@ -286,6 +287,13 @@ export class ProjectFlowWorld {
     return { text: j({ ok: true, mode, retried, actions }) };
   }
 
+  /** 按 project.repo 查 repoMap，未命中退回全局 repoPath。 */
+  #resolveRepoPath(repo) {
+    const map = this.cfg.repoMap;
+    if (map && typeof map === 'object' && repo && map[repo]) return map[repo];
+    return this.cfg.repoPath || null;
+  }
+
   async #presenceMode() {
     // 复用 laoda_state 的数据文件（同一权威源），不另做开关、不跨插件 import。
     try {
@@ -347,7 +355,9 @@ export class ProjectFlowWorld {
       const payload = JSON.parse(st.payload || '{}');
       const prevDecision = this.#lastDecision(p.project_id, st.step_id);
       const prompt = makePromptEnvelope({
-        project: p, step: st, conclusion: prevDecision, task: payload.task, require: payload.require,
+        project: p, step: st, conclusion: prevDecision,
+        task: payload.task, originalTask: payload.originalTask, failReason: payload.failReason,
+        require: payload.require,
       });
       const d = await dispatch({
         py: this.cfg.dispatchTaskPy, script: this.cfg.dispatchTaskScript,
@@ -397,7 +407,7 @@ export class ProjectFlowWorld {
     const judgeCtx = {
       projectId: p.project_id, stepId: st.step_id, round: st.round,
       reply: parsed.reply, taskId, repo: p.repo, branch: p.branch,
-      repoPath: this.cfg.repoPath || null,
+      repoPath: this.#resolveRepoPath(p.repo),
       testPassed: false, // 由 LOCAL_TEST 的真实 exit code 更新；博弈阶段默认未跑测试
       config: this.cfg.judges?.[flow.judge.replace('judge', '').toLowerCase()] || {},
     };
@@ -462,8 +472,15 @@ export class ProjectFlowWorld {
 
   async #loopBack(p, st, node, reason = '') {
     const next = await this.#setCurrent(p, st.step_id, node, st.round + 1);
+    const oldPayload = JSON.parse(st.payload || '{}');
+    // 原任务只落一次；失败原因另存，信封【本轮任务】永远取 originalTask。
+    const newPayload = {
+      ...oldPayload,
+      originalTask: oldPayload.originalTask || oldPayload.task,
+      failReason: reason || '',
+    };
     this.db.updateStep(next.step_id, { status: STEP.PENDING, round: st.round + 1,
-      payload: JSON.stringify({ ...JSON.parse(st.payload || '{}'), task: reason || JSON.parse(st.payload || '{}').task }) });
+      payload: JSON.stringify(newPayload) });
   }
 
   #lastDecision(projectId, stepId) {
@@ -487,7 +504,8 @@ export class ProjectFlowWorld {
         properties: {
           [`worlds.${ID}.enabled`]: { type: 'boolean', title: '启用', 'x-hot': true },
           [`worlds.${ID}.dbPath`]: { type: 'string', title: '数据库相对路径', 'x-hot': false },
-          [`worlds.${ID}.repoPath`]: { type: 'string', title: '本地仓库路径', description: 'judgeCode/judgeDebate 用它做 git diff 与 file:line 客观校验。', 'x-hot': true },
+          [`worlds.${ID}.repoPath`]: { type: 'string', title: '默认本地仓库路径', description: 'repoMap 未命中时用它做 git diff 与 file:line 客观校验。', 'x-hot': true },
+          [`worlds.${ID}.repoMap`]: { type: 'object', title: '仓库映射', description: '按 project.repo 映射到本地路径，如 {"hyyLab/astock":"F:\\astock-src"}。', 'x-hot': true },
           [`worlds.${ID}.dispatchTaskPy`]: { type: 'string', title: '派活 Python 路径', 'x-hot': true },
           [`worlds.${ID}.dispatchTaskScript`]: { type: 'string', title: 'dispatch_task.py 路径', 'x-hot': true },
           [`worlds.${ID}.judges`]: { type: 'object', title: '判定规则', 'x-hot': true },

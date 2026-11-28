@@ -115,10 +115,15 @@ export class ProjectDb {
   eventsOf(projectId, limit = 200) {
     return this.#all('SELECT * FROM events WHERE project_id=? ORDER BY event_id DESC LIMIT ?', projectId, limit);
   }
-  eventExists({ projectId, stepId, toNode, type }) {
+  eventExists({ projectId, stepId, toNode, type, round = null }) {
     const rows = this.#all(`SELECT detail FROM events WHERE project_id=? AND step_id=? AND to_node=? AND actor='system'`,
       projectId, stepId, toNode);
-    return rows.some((r) => { try { return JSON.parse(r.detail).type === type; } catch { return false; } });
+    return rows.some((r) => {
+      try {
+        const d = JSON.parse(r.detail);
+        return d.type === type && (round === null || d.round === round);
+      } catch { return false; }
+    });
   }
   getEvent(id) { return this.#get('SELECT * FROM events WHERE event_id=?', id); }
   updateEventDetail(id, detail) {
