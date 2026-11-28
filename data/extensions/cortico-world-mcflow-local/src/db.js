@@ -1,4 +1,4 @@
-/**
+﻿/**
  * SQLite persistence for the main-controller flow ledger.
  * The database is isolated at dataDir/mcflow.sqlite3.
  */
@@ -173,6 +173,38 @@ export class McFlowDb {
     return created.map((id) => this.#get('SELECT * FROM steps WHERE step_id=?', id));
   }
 
+  // Steps and their steps_written event commit atomically: a retry after a
+  // partial failure must not be rejected by the duplicate-step guard.
+  createStepsWithEvent(projectId, steps, eventDetail) {
+    const insert = this.db.prepare(`
+      INSERT INTO steps(step_id,project_id,seq,title,agent,task_id,status,note,created_at,updated_at)
+      VALUES(?,?,?,?,?,NULL,'PENDING','',?,?)
+    `);
+    const eventInsert = this.db.prepare(
+      'INSERT INTO events(project_id,step_id,actor,detail,created_at) VALUES(?,?,?,?,?)',
+    );
+    const created = [];
+    const now = nowIso();
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const existing = this.#get('SELECT COUNT(*) AS count FROM steps WHERE project_id=?', projectId);
+      if (Number(existing?.count || 0) > 0) {
+        throw new Error('Project already has steps; refusing to replace the existing step chain.');
+      }
+      for (let i = 0; i < steps.length; i += 1) {
+        const item = steps[i];
+        const stepId = newId('mcstep');
+        insert.run(stepId, projectId, i + 1, item.title, item.agent ?? null, now, now);
+        created.push(stepId);
+      }
+      eventInsert.run(projectId, null, 'controller', JSON.stringify(eventDetail), now);
+      this.db.exec('COMMIT');
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
+    return created.map((id) => this.#get('SELECT * FROM steps WHERE step_id=?', id));
+  }
   getStep(stepId) {
     return this.#get('SELECT * FROM steps WHERE step_id=?', stepId);
   }

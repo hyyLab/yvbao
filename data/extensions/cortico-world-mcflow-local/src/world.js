@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Main-controller flow ledger World.
  *
  * This plugin persists controller decisions; it never schedules, advances,
@@ -219,12 +219,7 @@ export class McFlowWorld {
       }
     }
     try {
-      const steps = this.db.createSteps(args.project_id, args.steps);
-      this.db.addEvent({
-        projectId: args.project_id,
-        actor: 'controller',
-        detail: { type: 'steps_written', count: steps.length },
-      });
+      const steps = this.db.createStepsWithEvent(args.project_id, args.steps, { type: 'steps_written', count: args.steps.length });
       return ok({ project_id: args.project_id, steps });
     } catch (error) {
       return fail(String(error?.message || error));
