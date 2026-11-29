@@ -273,6 +273,25 @@ export class McFlowDb {
     return this.#get('SELECT * FROM steps WHERE step_id=?', stepId);
   }
 
+  updateStepCas(stepId, token, patch) {
+    if (typeof stepId !== 'string' || !stepId.trim()) throw new TypeError('stepId must be a non-empty string');
+    if (typeof token !== 'string' || !token) throw new TypeError('token must be a non-empty string');
+    if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw new TypeError('patch must be an object');
+    const allowed = new Set(['status', 'task_id', 'note']);
+    const entries = Object.entries(patch);
+    if (!entries.length) throw new TypeError('patch must contain at least one field');
+    for (const [key, value] of entries) {
+      if (!allowed.has(key)) throw new TypeError(`unsupported step patch field: ${key}`);
+      if (key === 'status' && !['PENDING', 'RUNNING', 'DONE', 'FAILED'].includes(value)) throw new TypeError('invalid step status');
+      if (key !== 'status' && typeof value !== 'string') throw new TypeError(`${key} must be a string`);
+    }
+    const setSql = entries.map(([key]) => `${key}=?`).join(', ');
+    const result = this.#run(`UPDATE steps SET ${setSql}, updated_at=? WHERE step_id=? AND lease_token=? AND lease_expires_at > datetime('now')`,
+      ...entries.map(([, value]) => value), nowIso(), stepId, token);
+    const affectedRows = Number(result.changes);
+    return { ok: affectedRows > 0, affectedRows };
+  }
+
   updateStep(stepId, fields) {
     const allowed = new Set(['status', 'task_id', 'note']);
     const entries = Object.entries(fields).filter(([key]) => allowed.has(key));

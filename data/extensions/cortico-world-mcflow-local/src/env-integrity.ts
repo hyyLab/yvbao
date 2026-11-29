@@ -4,9 +4,8 @@
  * validation rules can be unit-tested with temporary directories.
  */
 import { createHash } from 'node:crypto';
-import { readFileSync, statSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { copyFileSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 export function computeSha256(filePath) {
   return createHash('sha256').update(readFileSync(filePath)).digest('hex');
@@ -160,4 +159,102 @@ export function loadLastVerified({ db, deploymentDir, extensionsDir } = {}) {
     if (!previousFiles.some((before) => before.path === after.path)) drift.push({ path: after.path, type: 'new' });
   }
   return { ok: current.ok && drift.length === 0, change_id: event.change_id ?? null, drift, checks: current.checks, errors: current.errors };
+}
+
+function workspaceRoot() {
+  return resolve(process.env.CORTICO_WORKSPACE || process.cwd());
+}
+
+function backupDirectory(changeId) {
+  if (typeof changeId !== 'string' || !/^[A-Za-z0-9_-]+$/.test(changeId)) {
+    throw new TypeError('changeId must contain only letters, numbers, underscores, or hyphens');
+  }
+  return join(workspaceRoot(), 'tmp', 'env-backups', changeId);
+}
+
+function resolveOriginalPath(filePath) {
+  if (typeof filePath !== 'string' || !filePath.trim()) throw new TypeError('file path must be a non-empty string');
+  return isAbsolute(filePath) ? resolve(filePath) : resolve(workspaceRoot(), filePath);
+}
+
+function isWithin(parent, candidate) {
+  const rel = relative(parent, candidate);
+  return rel === '' || (!rel.startsWith('..' + sep) && rel !== '..' && !isAbsolute(rel));
+}
+
+/**
+ * Preserve original files before an environment change. `files` accepts
+ * absolute paths or paths relative to CORTICO_WORKSPACE (default: cwd),
+ * including the `{ path, exists }` entries returned by validateEnvironment.
+ */
+export function createEnvironmentBackup(changeId, files) {
+  const errors = [];
+  let backupDir = null;
+  try {
+    if (!Array.isArray(files) || files.length === 0) throw new TypeError('files must be a non-empty array');
+    backupDir = backupDirectory(changeId);
+    if (exists(backupDir)) throw new Error(`backup already exists: ${backupDir}`);
+    mkdirSync(backupDir, { recursive: true });
+    const manifest = [];
+    const seen = new Set();
+    files.forEach((entry, index) => {
+      const sourcePath = resolveOriginalPath(typeof entry === 'string' ? entry : entry?.path);
+      if (seen.has(sourcePath)) throw new Error(`duplicate source path: ${sourcePath}`);
+      seen.add(sourcePath);
+      if (entry && typeof entry === 'object' && entry.exists === false) throw new Error(`source file does not exist: ${sourcePath}`);
+      const sourceStat = lstatSync(sourcePath);
+      if (!sourceStat.isFile() || sourceStat.isSymbolicLink()) throw new Error(`source is not a regular file: ${sourcePath}`);
+      const backupName = `${String(index).padStart(4, '0')}.backup`;
+      copyFileSync(sourcePath, join(backupDir, backupName));
+      manifest.push({ originalPath: sourcePath, backupName });
+    });
+    writeFileSync(join(backupDir, 'manifest.json'), JSON.stringify({ changeId, files: manifest }, null, 2), { flag: 'wx' });
+    return { ok: true, backupDir, errors };
+  } catch (error) {
+    errors.push(String(error?.message || error));
+    if (backupDir && exists(backupDir)) {
+      try { rmSync(backupDir, { recursive: true, force: true }); }
+      catch (cleanupError) { errors.push(`backup cleanup failed: ${String(cleanupError?.message || cleanupError)}`); }
+    }
+    return { ok: false, backupDir, errors };
+  }
+}
+
+/** Restore original files from a previously created environment backup. */
+export function restoreEnvironment(changeId) {
+  const errors = [];
+  try {
+    const backupDir = backupDirectory(changeId);
+    const manifestPath = join(backupDir, 'manifest.json');
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    if (manifest.changeId !== changeId || !Array.isArray(manifest.files)) throw new Error('backup manifest is invalid or belongs to another change');
+    const restored = [];
+    for (const [index, entry] of manifest.files.entries()) {
+      try {
+        if (!entry || typeof entry.originalPath !== 'string' || typeof entry.backupName !== 'string'
+          || entry.backupName !== `${String(index).padStart(4, '0')}.backup`) throw new Error('invalid backup manifest entry');
+        const originalPath = resolve(entry.originalPath);
+        const backupPath = resolve(backupDir, entry.backupName);
+        if (!isAbsolute(originalPath) || !isWithin(backupDir, backupPath)) throw new Error('backup path escapes backup directory');
+        const backupStat = lstatSync(backupPath);
+        if (!backupStat.isFile() || backupStat.isSymbolicLink()) throw new Error(`backup is not a regular file: ${entry.backupName}`);
+        mkdirSync(dirname(originalPath), { recursive: true });
+        const tempPath = `${originalPath}.mcflow-restore-${changeId}.tmp`;
+        try {
+          copyFileSync(backupPath, tempPath);
+          renameSync(tempPath, originalPath);
+          restored.push(entry);
+        } catch (error) {
+          try { rmSync(tempPath, { force: true }); } catch { /* preserve restore error */ }
+          throw error;
+        }
+      } catch (error) {
+        errors.push(String(error?.message || error));
+      }
+    }
+    return { ok: errors.length === 0 && restored.length === manifest.files.length, errors };
+  } catch (error) {
+    errors.push(String(error?.message || error));
+    return { ok: false, errors };
+  }
 }
