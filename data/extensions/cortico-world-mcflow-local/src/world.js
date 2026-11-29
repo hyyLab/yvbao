@@ -271,7 +271,7 @@ function fail(reason) {
 // instead of a hard failure. Everything else stays a real failure.
 function toFailure(error) {
   const message = String(error?.message || error);
-  if (/locked|busy|timeout/i.test(message)) {
+  if (/locked|busy|timeout|timed\s*out|ETIMEDOUT|ESOCKETTIMEDOUT/i.test(message)) {
     return { text: json({ ok: false, timeout: true, reason: message }), failed: true };
   }
   return fail(message);
