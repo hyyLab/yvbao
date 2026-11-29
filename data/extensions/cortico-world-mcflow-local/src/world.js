@@ -6,6 +6,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { resolve, join } from 'node:path';
+import { writeFileSync, mkdirSync } from 'node:fs';
 import { McFlowDb } from './db.js';
 import {
   createEnvironmentBackup,
@@ -248,6 +249,19 @@ export const TOOL_DECLS = [
       ],
       "additionalProperties": false
     }
+  },
+  {
+    name: 'mc_render_panel',
+    tags: ['read'],
+    description: 'Render the ledger panel HTML (readability view: Chinese display names, human step titles, event summaries) to a file and return its path. Call on each heartbeat to refresh.',
+    parameters: {
+      type: 'object',
+      properties: {
+        out_path: { type: 'string', minLength: 1 },
+      },
+      required: [],
+      additionalProperties: false,
+    },
   }
 ];
 
@@ -321,6 +335,7 @@ export class McFlowWorld {
       mc_env_check: () => this.#envCheck(),
       mc_claim: (args) => this.#claim(args),
       mc_lease: (args) => this.#lease(args),
+      mc_render_panel: (args) => this.#renderPanel(args),
     };
     return TOOL_DECLS.map((declaration) => ({
       ...declaration,
@@ -677,5 +692,52 @@ export class McFlowWorld {
   #list() {
     this.#requireDb();
     return ok({ projects: this.db.listProjects() });
+  }
+
+  #renderPanel(args = {}) {
+    this.#requireDb();
+    const out = typeof args.out_path === 'string' && args.out_path.trim()
+      ? resolve(args.out_path)
+      : resolve(this.dataDir, 'mcflow-panel.html');
+    const projects = this.db.listProjects().slice(-20).reverse();
+    const pid2name = {};
+    for (const p of projects) pid2name[p.project_id] = p.name || p.project_id;
+    const cards = [];
+    for (const p of projects) {
+      const steps = this.db.stepsOf(p.project_id);
+      const rows = steps.map((s) => `<tr><td>${esc(String(s.seq ?? ''))}</td><td>${esc(String(s.title || ''))}</td><td>${badge(s.status)}</td><td>${esc(String(s.agent || ''))}</td><td class="muted">${esc(String(s.task_id || ''))}</td></tr>`).join('');
+      cards.push(`<div class="card"><b>${esc(String(p.name || ''))}</b> ${badge(p.status)} <span class="muted">${esc(String(p.repo || ''))} &middot; ${esc(String(p.branch || ''))}</span><div class="muted">${esc(String(p.goal || ''))}</div>` + (rows ? `<table><tr><th>#</th><th>title</th><th>status</th><th>agent</th><th>task</th></tr>${rows}</table>` : '') + `</div>`);
+    }
+    const events = this.db.eventsOf(null, 30);
+    const evRows = events.map((e) => `<tr><td class="muted">${esc(String(e.created_at || '').slice(11, 19))}</td><td>${esc(pid2name[e.project_id] || e.project_id || '')}</td><td>${esc(summarize(e.detail))}</td></tr>`).join('');
+    const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>mc-flow ledger panel</title><style>body{font-family:"Microsoft YaHei",sans-serif;background:#1e1e2e;color:#cdd6f4;margin:0;padding:20px}h1{font-size:20px}h2{font-size:16px;margin:24px 0 8px;color:#89b4fa}table{border-collapse:collapse;width:100%;font-size:13px}td,th{border:1px solid #45475a;padding:4px 8px;text-align:left}th{background:#313244}.muted{color:#7f849c;font-size:12px}.card{background:#313244;border-radius:8px;padding:12px 16px;margin-bottom:12px}</style></head><body><h1>mc-flow ledger panel</h1><div class="muted">generated ${new Date().toISOString().slice(0, 19).replace('T', ' ')} UTC</div><h2>projects (${projects.length})</h2>${cards.join('')}<h2>recent events (${events.length})</h2><table><tr><th>time</th><th>project</th><th>what</th></tr>${evRows}</table></body></html>`;
+    mkdirSync(resolve(out, '..'), { recursive: true });
+    writeFileSync(out, html, 'utf-8');
+    return ok({ path: out, projects: projects.length, events: events.length });
+  }
+}
+
+function esc(s) {
+  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function badge(st) {
+  const color = { PENDING: '#888', RUNNING: '#e6a23c', DONE: '#67c23a', REVIEW: '#409eff', FAILED: '#f56c6c', CANCELLED: '#909399', ACTIVE: '#67c23a' }[st] || '#888';
+  return `<span style="background:${color};color:#fff;border-radius:4px;padding:1px 8px;font-size:12px">${esc(String(st || ''))}</span>`;
+}
+
+function summarize(detail) {
+  try {
+    const d = JSON.parse(detail || '{}');
+    const map = { project_created: 'project created', steps_written: 'steps written', step_updated: 'step updated', note_added: 'note added', stage_updated: 'stage updated' };
+    let label = map[d.type] || d.type || '';
+    if (d.type === 'steps_written') label += ` x${d.count ?? '?'}`;
+    const fields = d.fields || {};
+    const bits = Object.entries(fields).slice(0, 3).map(([k, v]) => `${k}=${v}`);
+    if (bits.length) label += ': ' + bits.join(', ');
+    else if (d.note) label += ': ' + String(d.note).slice(0, 60);
+    return label;
+  } catch {
+    return String(detail || '').slice(0, 120);
   }
 }
