@@ -168,7 +168,7 @@ export function findParentCycle(rows, projectId) {
 export class McFlowDb {
   constructor(dbPath) {
     mkdirSync(dirname(dbPath), { recursive: true });
-    this.db = new DatabaseSync(dbPath);
+    this.db = new DatabaseSync(dbPath, { timeout: 5000 });
     this.db.exec('PRAGMA foreign_keys = ON');
     migrate(this.db);
     // Keep indexes after all columns are present for databases upgraded from older builds.
@@ -384,10 +384,14 @@ export class McFlowDb {
     const result = this.#run(
       `UPDATE steps
        SET status='PENDING', lease_owner=NULL, lease_token=NULL, lease_expires_at=NULL, updated_at=?
-       WHERE step_id=? AND lease_token=? AND fence_seq IS NOT NULL`,
+       WHERE step_id=? AND lease_token=? AND status='RUNNING'
+         AND lease_expires_at > datetime('now') AND fence_seq IS NOT NULL`,
       nowIso(), stepId, token,
     );
-    return { released: Number(result.changes) > 0 };
+    if (Number(result.changes) === 0) {
+      return { ok: false, reason: 'lease_not_running_or_expired' };
+    }
+    return { ok: true, released: true };
   }
 
   recordEnvChange(changeId, phase, targets, detail = {}) {
