@@ -3,7 +3,7 @@
  * Filesystem and hashing helpers are kept separate from database access so the
  * validation rules can be unit-tested with temporary directories.
  */
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { copyFileSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
