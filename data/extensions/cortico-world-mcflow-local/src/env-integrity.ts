@@ -190,11 +190,13 @@ function isWithin(parent, candidate) {
 export function createEnvironmentBackup(changeId, files) {
   const errors = [];
   let backupDir = null;
+  let createdBackupDir = false;
   try {
     if (!Array.isArray(files) || files.length === 0) throw new TypeError('files must be a non-empty array');
     backupDir = backupDirectory(changeId);
     if (exists(backupDir)) throw new Error(`backup already exists: ${backupDir}`);
     mkdirSync(backupDir, { recursive: true });
+    createdBackupDir = true;
     const manifest = [];
     const seen = new Set();
     files.forEach((entry, index) => {
@@ -212,7 +214,7 @@ export function createEnvironmentBackup(changeId, files) {
     return { ok: true, backupDir, errors };
   } catch (error) {
     errors.push(String(error?.message || error));
-    if (backupDir && exists(backupDir)) {
+    if (createdBackupDir && backupDir && exists(backupDir)) {
       try { rmSync(backupDir, { recursive: true, force: true }); }
       catch (cleanupError) { errors.push(`backup cleanup failed: ${String(cleanupError?.message || cleanupError)}`); }
     }
