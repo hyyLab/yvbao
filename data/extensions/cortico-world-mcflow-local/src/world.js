@@ -1,11 +1,18 @@
-﻿/**
+/**
  * Main-controller flow ledger World.
  *
  * This plugin persists controller decisions; it never schedules, advances,
  * judges, confirms, dispatches, or pushes workflow stages on the controller's behalf.
  */
-import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { resolve, join } from 'node:path';
 import { McFlowDb } from './db.js';
+import {
+  createEnvironmentBackup,
+  loadLastVerified,
+  restoreEnvironment,
+  validateEnvironment,
+} from './env-integrity.ts';
 
 export const ID = 'mc-flow';
 export const LABEL = '主控流程账本';
@@ -22,6 +29,7 @@ export const TOOL_DECLS = [
         goal: { type: 'string', minLength: 1 },
         repo: { type: 'string', minLength: 1 },
         branch: { type: 'string', minLength: 1 },
+        parent_project_id: { type: 'string', minLength: 1 },
       },
       required: ['name', 'goal', 'repo', 'branch'],
       additionalProperties: false,
@@ -81,7 +89,7 @@ export const TOOL_DECLS = [
   {
     name: 'mc_step',
     tags: ['write'],
-    description: 'Update a step status, task identifier, and/or note. Status must be PENDING, RUNNING, DONE, or FAILED.',
+    description: 'Update a step status, task identifier, and/or note. Supply lease_token to require an unexpired matching lease; status must be PENDING, RUNNING, DONE, or FAILED.',
     parameters: {
       type: 'object',
       properties: {
@@ -89,6 +97,7 @@ export const TOOL_DECLS = [
         status: { type: 'string', enum: ['PENDING', 'RUNNING', 'DONE', 'FAILED'] },
         task_id: { type: 'string' },
         note: { type: 'string' },
+        lease_token: { type: 'string', minLength: 1 },
       },
       required: ['step_id'],
       additionalProperties: false,
@@ -118,6 +127,128 @@ export const TOOL_DECLS = [
       additionalProperties: false,
     },
   },
+  {
+    "name": "mc_env_begin",
+    "tags": [
+      "write"
+    ],
+    "description": "Back up the selected existing deployment files before a controlled environment change. targets, when supplied, are file paths reported by environment validation.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "change_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "targets": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "mc_env_verify",
+    "tags": [
+      "write"
+    ],
+    "description": "Validate the deployment after a change; record a verified baseline on success, or restore the backup and record abandonment on failure.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "change_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "change_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "mc_env_check",
+    "tags": [
+      "read"
+    ],
+    "description": "Compare the current deployment with the latest successfully verified environment baseline.",
+    "parameters": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "mc_claim",
+    "tags": [
+      "write"
+    ],
+    "description": "Atomically claim a pending or expired running step with a time-limited owner lease.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "step_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "owner": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lease_seconds": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "step_id",
+        "owner"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "mc_lease",
+    "tags": [
+      "write"
+    ],
+    "description": "Renew or release a step lease using its current lease token.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "step_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "token": {
+          "type": "string",
+          "minLength": 1
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "renew",
+            "release"
+          ]
+        },
+        "lease_seconds": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "step_id",
+        "token",
+        "action"
+      ],
+      "additionalProperties": false
+    }
+  }
 ];
 
 const PROJECT_STATUSES = new Set(['ACTIVE', 'DONE', 'CANCELLED']);
@@ -174,6 +305,11 @@ export class McFlowWorld {
       mc_step: (args) => this.#step(args),
       mc_event: (args) => this.#event(args),
       mc_list: () => this.#list(),
+      mc_env_begin: (args) => this.#envBegin(args),
+      mc_env_verify: (args) => this.#envVerify(args),
+      mc_env_check: () => this.#envCheck(),
+      mc_claim: (args) => this.#claim(args),
+      mc_lease: (args) => this.#lease(args),
     };
     return TOOL_DECLS.map((declaration) => ({
       ...declaration,
@@ -192,11 +328,24 @@ export class McFlowWorld {
         return fail(`${key} must be a non-empty string`);
       }
     }
-    const project = this.db.createProject(args);
+    let parentProjectId = null;
+    if (args.parent_project_id !== undefined) {
+      if (typeof args.parent_project_id !== 'string' || !args.parent_project_id.trim()) {
+        return fail('parent_project_id must be a non-empty string when supplied');
+      }
+      const parent = this.db.getProject(args.parent_project_id);
+      if (!parent) return fail('parent project not found');
+      const ancestry = this.db.walkParentChain(parent.project_id);
+      if (!ancestry.ok) return fail(ancestry.cycle ? 'parent chain contains a cycle' : 'parent chain contains a missing project');
+      const childDepth = ancestry.chain.length;
+      if (childDepth >= 4) return fail('maximum project nesting depth is 4');
+      parentProjectId = parent.project_id;
+    }
+    const project = this.db.createProject({ ...args, parent_project_id: parentProjectId });
     this.db.addEvent({
       projectId: project.project_id,
       actor: 'system',
-      detail: { type: 'project_created' },
+      detail: { type: 'project_created', parent_project_id: parentProjectId },
     });
     return ok({ project_id: project.project_id, project });
   }
@@ -294,7 +443,16 @@ export class McFlowWorld {
       fields.note = args.note;
     }
     if (!Object.keys(fields).length) return fail('provide status, task_id, and/or note');
-    const updated = this.db.updateStep(args.step_id, fields);
+    if (args.lease_token !== undefined && Object.keys(fields).length === 0) return fail('lease_token requires a step patch');
+    let updated;
+    if (args.lease_token !== undefined) {
+      if (typeof args.lease_token !== 'string' || !args.lease_token.trim()) return fail('lease_token must be a non-empty string');
+      const cas = this.db.updateStepCas(args.step_id, args.lease_token, fields);
+      if (!cas.ok || cas.affectedRows !== 1) return fail('lease token is invalid, expired, or no longer owns this step');
+      updated = this.db.getStep(args.step_id);
+    } else {
+      updated = this.db.updateStep(args.step_id, fields);
+    }
     if (hasOwn(fields, 'note')) {
       this.db.addEvent({
         projectId: step.project_id,
@@ -310,6 +468,162 @@ export class McFlowWorld {
       detail: { type: 'step_updated', fields },
     });
     return ok({ step: updated });
+  }
+
+
+  #environmentConfig() {
+    const deploymentDir = this.cfg?.deploymentDir;
+    const extensionsDir = this.cfg?.extensionsDir;
+    if (typeof deploymentDir !== 'string' || !deploymentDir.trim()) {
+      throw new Error('mc-flow cfg.deploymentDir must be configured');
+    }
+    if (typeof extensionsDir !== 'string' || !extensionsDir.trim()) {
+      throw new Error('mc-flow cfg.extensionsDir must be configured');
+    }
+    return {
+      deploymentDir: resolve(deploymentDir),
+      extensionsDir: resolve(extensionsDir),
+      expectedPackages: Array.isArray(this.cfg.expectedPackages) ? this.cfg.expectedPackages : [],
+    };
+  }
+
+  #envBegin(args = {}) {
+    this.#requireDb();
+    const changeId = args.change_id ?? randomUUID();
+    if (typeof changeId !== 'string' || !/^[A-Za-z0-9_-]+$/.test(changeId)) {
+      return fail('change_id must contain only letters, numbers, underscores, or hyphens');
+    }
+    if (args.targets !== undefined && (!Array.isArray(args.targets) || args.targets.some((item) => typeof item !== 'string' || !item.trim()))) {
+      return fail('targets must be an array of non-empty file paths');
+    }
+    try {
+      const config = this.#environmentConfig();
+      const validation = validateEnvironment(config);
+      const files = validation.files.filter((file) => file.exists);
+      let selected = files;
+      if (args.targets?.length) {
+        const wanted = new Set(args.targets.map((target) => target.replace(/\\/g, '/')));
+        selected = files.filter((file) => wanted.has(file.path) || wanted.has(resolve(config.deploymentDir, file.path)));
+        const found = new Set(selected.flatMap((file) => [file.path, resolve(config.deploymentDir, file.path)]));
+        const missing = args.targets.filter((target) => !found.has(target.replace(/\\/g, '/')) && !found.has(resolve(config.deploymentDir, target)));
+        if (missing.length) return fail(`targets not present in validation scan: ${missing.join(', ')}`);
+      }
+      if (!selected.length) return fail('no existing files selected for backup');
+      const backup = createEnvironmentBackup(changeId, selected.map((file) => ({
+        path: resolve(config.deploymentDir, file.path),
+        exists: true,
+      })));
+      if (!backup.ok) return fail(`environment backup failed: ${backup.errors.join('; ')}`);
+      const targets = selected.map((file) => file.path);
+      this.db.recordEnvChange(changeId, 'begin', targets, {
+        backupDir: backup.backupDir,
+        validation: { ok: validation.ok, errors: validation.errors },
+        expectedPackages: config.expectedPackages,
+      });
+      return ok({ change_id: changeId, backup_dir: backup.backupDir, targets, validation });
+    } catch (error) {
+      return fail(String(error?.message || error));
+    }
+  }
+
+  #envVerify(args = {}) {
+    this.#requireDb();
+    if (typeof args.change_id !== 'string' || !/^[A-Za-z0-9_-]+$/.test(args.change_id)) {
+      return fail('change_id must contain only letters, numbers, underscores, or hyphens');
+    }
+    try {
+      const events = this.db.eventsOf('__environment__', 200);
+      const began = events.some((event) => event.change_id === args.change_id
+        && (() => { try { return JSON.parse(event.detail)?.phase === 'begin'; } catch { return false; } })());
+      if (!began) return fail('no matching environment change begin record');
+      const config = this.#environmentConfig();
+      const validation = validateEnvironment(config);
+      const targets = validation.files.map((file) => file.path);
+      if (validation.ok) {
+        this.db.recordEnvChange(args.change_id, 'verify', targets, {
+          validation,
+          expectedPackages: config.expectedPackages,
+        });
+        return ok({ change_id: args.change_id, verified: true, validation });
+      }
+      const restored = restoreEnvironment(args.change_id);
+      this.db.recordEnvChange(args.change_id, 'abandoned', targets, {
+        validation,
+        restore: restored,
+      });
+      return {
+        text: json({ ok: false, change_id: args.change_id, verified: false, validation, restore: restored }),
+        failed: true,
+      };
+    } catch (error) {
+      return fail(String(error?.message || error));
+    }
+  }
+
+  #envCheck() {
+    this.#requireDb();
+    try {
+      // recordEnvChange nests the supplied payload under event.detail.detail.
+      // Adapt the DB event to the shape loadLastVerified expects.
+      const db = {
+        lastVerifiedEnvChange: () => {
+          const event = this.db.lastVerifiedEnvChange();
+          if (!event) return null;
+          const payload = event.detail?.detail ?? {};
+          return {
+            ...event,
+            detail: {
+              validation: payload.validation && {
+                ...payload.validation,
+                expectedPackages: payload.expectedPackages ?? [],
+              },
+            },
+          };
+        },
+      };
+      const result = loadLastVerified({ db, ...this.#environmentConfig() });
+      return {
+        text: json({ ok: result.ok, ...result }),
+        failed: !result.ok,
+      };
+    } catch (error) {
+      return fail(String(error?.message || error));
+    }
+  }
+
+  #claim(args = {}) {
+    this.#requireDb();
+    if (typeof args.step_id !== 'string' || !args.step_id.trim()) return fail('step_id must be a non-empty string');
+    if (typeof args.owner !== 'string' || !args.owner.trim()) return fail('owner must be a non-empty string');
+    const leaseSeconds = args.lease_seconds ?? 60;
+    if (!Number.isInteger(leaseSeconds) || leaseSeconds < 1) return fail('lease_seconds must be a positive integer');
+    if (!this.db.getStep(args.step_id)) return fail('step not found');
+    try {
+      const claim = this.db.claimStep(args.step_id, args.owner, leaseSeconds);
+      return claim.acquired ? ok({ step_id: args.step_id, ...claim }) : fail('step is already claimed by another owner');
+    } catch (error) {
+      return fail(String(error?.message || error));
+    }
+  }
+
+  #lease(args = {}) {
+    this.#requireDb();
+    if (typeof args.step_id !== 'string' || !args.step_id.trim()) return fail('step_id must be a non-empty string');
+    if (typeof args.token !== 'string' || !args.token.trim()) return fail('token must be a non-empty string');
+    if (!['renew', 'release'].includes(args.action)) return fail("action must be 'renew' or 'release'");
+    if (!this.db.getStep(args.step_id)) return fail('step not found');
+    try {
+      if (args.action === 'renew') {
+        const leaseSeconds = args.lease_seconds ?? 60;
+        if (!Number.isInteger(leaseSeconds) || leaseSeconds < 1) return fail('lease_seconds must be a positive integer');
+        const renewed = this.db.renewLease(args.step_id, args.token, 'renew', leaseSeconds);
+        return renewed.renewed ? ok({ step_id: args.step_id, ...renewed }) : fail('lease token is invalid or expired');
+      }
+      const released = this.db.releaseLease(args.step_id, args.token);
+      return released.released ? ok({ step_id: args.step_id, ...released }) : fail('lease token does not own this step');
+    } catch (error) {
+      return fail(String(error?.message || error));
+    }
   }
 
   #event(args) {

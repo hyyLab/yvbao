@@ -6,15 +6,38 @@
       "parameters": {
         "type": "object",
         "properties": {
-          "name": { "type": "string", "minLength": 1 },
-          "goal": { "type": "string", "minLength": 1 },
-          "repo": { "type": "string", "minLength": 1 },
-          "branch": { "type": "string", "minLength": 1 }
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "goal": {
+            "type": "string",
+            "minLength": 1
+          },
+          "repo": {
+            "type": "string",
+            "minLength": 1
+          },
+          "branch": {
+            "type": "string",
+            "minLength": 1
+          },
+          "parent_project_id": {
+            "type": "string",
+            "minLength": 1
+          }
         },
-        "required": ["name", "goal", "repo", "branch"],
+        "required": [
+          "name",
+          "goal",
+          "repo",
+          "branch"
+        ],
         "additionalProperties": false
       },
-      "tags": ["write"]
+      "tags": [
+        "write"
+      ]
     },
     {
       "name": "mc_steps",
@@ -22,25 +45,41 @@
       "parameters": {
         "type": "object",
         "properties": {
-          "project_id": { "type": "string", "minLength": 1 },
+          "project_id": {
+            "type": "string",
+            "minLength": 1
+          },
           "steps": {
             "type": "array",
             "minItems": 1,
             "items": {
               "type": "object",
               "properties": {
-                "title": { "type": "string", "minLength": 1 },
-                "agent": { "type": "string", "minLength": 1 }
+                "title": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "agent": {
+                  "type": "string",
+                  "minLength": 1
+                }
               },
-              "required": ["title"],
+              "required": [
+                "title"
+              ],
               "additionalProperties": false
             }
           }
         },
-        "required": ["project_id", "steps"],
+        "required": [
+          "project_id",
+          "steps"
+        ],
         "additionalProperties": false
       },
-      "tags": ["write"]
+      "tags": [
+        "write"
+      ]
     },
     {
       "name": "mc_read",
@@ -48,11 +87,16 @@
       "parameters": {
         "type": "object",
         "properties": {
-          "project_id": { "type": "string", "minLength": 1 }
+          "project_id": {
+            "type": "string",
+            "minLength": 1
+          }
         },
         "additionalProperties": false
       },
-      "tags": ["read"]
+      "tags": [
+        "read"
+      ]
     },
     {
       "name": "mc_update",
@@ -60,30 +104,69 @@
       "parameters": {
         "type": "object",
         "properties": {
-          "project_id": { "type": "string", "minLength": 1 },
-          "stage": { "type": "string" },
-          "status": { "type": "string", "enum": ["ACTIVE", "DONE", "CANCELLED"] }
+          "project_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "stage": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "DONE",
+              "CANCELLED"
+            ]
+          }
         },
-        "required": ["project_id"],
+        "required": [
+          "project_id"
+        ],
         "additionalProperties": false
       },
-      "tags": ["write"]
+      "tags": [
+        "write"
+      ]
     },
     {
       "name": "mc_step",
-      "description": "Update a step's controller-owned status, linked task identifier, and/or note.",
+      "description": "Update a step status, task identifier, and/or note. Supply lease_token to require an unexpired matching lease.",
       "parameters": {
         "type": "object",
         "properties": {
-          "step_id": { "type": "string", "minLength": 1 },
-          "status": { "type": "string", "enum": ["PENDING", "RUNNING", "DONE", "FAILED"] },
-          "task_id": { "type": "string" },
-          "note": { "type": "string" }
+          "step_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "RUNNING",
+              "DONE",
+              "FAILED"
+            ]
+          },
+          "task_id": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "lease_token": {
+            "type": "string",
+            "minLength": 1
+          }
         },
-        "required": ["step_id"],
+        "required": [
+          "step_id"
+        ],
         "additionalProperties": false
       },
-      "tags": ["write"]
+      "tags": [
+        "write"
+      ]
     },
     {
       "name": "mc_event",
@@ -91,13 +174,23 @@
       "parameters": {
         "type": "object",
         "properties": {
-          "project_id": { "type": "string", "minLength": 1 },
-          "detail": { "type": "object" }
+          "project_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "detail": {
+            "type": "object"
+          }
         },
-        "required": ["project_id", "detail"],
+        "required": [
+          "project_id",
+          "detail"
+        ],
         "additionalProperties": false
       },
-      "tags": ["write"]
+      "tags": [
+        "write"
+      ]
     },
     {
       "name": "mc_list",
@@ -107,7 +200,131 @@
         "properties": {},
         "additionalProperties": false
       },
-      "tags": ["read"]
+      "tags": [
+        "read"
+      ]
+    },
+    {
+      "name": "mc_env_begin",
+      "tags": [
+        "write"
+      ],
+      "description": "Back up the selected existing deployment files before a controlled environment change. targets, when supplied, are file paths reported by environment validation.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "change_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mc_env_verify",
+      "tags": [
+        "write"
+      ],
+      "description": "Validate the deployment after a change; record a verified baseline on success, or restore the backup and record abandonment on failure.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "change_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "change_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mc_env_check",
+      "tags": [
+        "read"
+      ],
+      "description": "Compare the current deployment with the latest successfully verified environment baseline.",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mc_claim",
+      "tags": [
+        "write"
+      ],
+      "description": "Atomically claim a pending or expired running step with a time-limited owner lease.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "step_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "owner": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lease_seconds": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "step_id",
+          "owner"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mc_lease",
+      "tags": [
+        "write"
+      ],
+      "description": "Renew or release a step lease using its current lease token.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "step_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "renew",
+              "release"
+            ]
+          },
+          "lease_seconds": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "step_id",
+          "token",
+          "action"
+        ],
+        "additionalProperties": false
+      }
     }
   ]
 }
