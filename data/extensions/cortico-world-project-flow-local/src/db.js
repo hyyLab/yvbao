@@ -49,7 +49,6 @@ CREATE TABLE IF NOT EXISTS events (
   next_retry_at TEXT,
   claimed_at TEXT
 );
-CREATE INDEX IF NOT EXISTS idx_events_push ON events(push_state, next_retry_at, event_id);
 `;
 
 export const nowIso = () => new Date().toISOString();
