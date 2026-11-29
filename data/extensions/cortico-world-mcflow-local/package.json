@@ -1,19 +1,34 @@
-{
-  "name": "cortico-world-mcflow-local",
-  "version": "0.1.0",
-  "type": "module",
-  "description": "A controller-owned project flow ledger backed by SQLite.",
-  "license": "MIT",
-  "main": "./src/index.js",
-  "exports": { ".": "./src/index.js" },
-  "files": ["src", "describe.json"],
-  "engines": { "node": ">=22" },
-  "keywords": ["cortico-world", "cortico", "coopanion", "controller", "ledger", "local"],
-  "cortico": {
-    "kind": "world",
-    "api": 6,
-    "name": "cortico-world-mcflow-local",
-    "displayName": "主控流程账本",
-    "describe": "describe.json"
-  }
+﻿{
+    "name":  "cortico-world-mcflow-local",
+    "version":  "0.1.0",
+    "type":  "module",
+    "description":  "A controller-owned project flow ledger backed by SQLite.",
+    "license":  "MIT",
+    "main":  "./src/index.js",
+    "exports":  {
+                    ".":  "./src/index.js"
+                },
+    "files":  [
+                  "src",
+                  "describe.json"
+              ],
+    "engines":  {
+                    "node":  "\u003e=22"
+                },
+    "keywords":  [
+                     "cortico-world",
+                     "cortico",
+                     "coopanion",
+                     "controller",
+                     "ledger",
+                     "local"
+                 ],
+    "cortico":  {
+                    "kind":  "world",
+                    "api":  6,
+                    "name":  "cortico-world-mcflow-local",
+                    "displayName":  "涓绘帶娴佺▼璐︽湰",
+                    "describe":  "describe.json",
+                    "webUiClient":  "./src/webui.js"
+                }
 }
