@@ -308,6 +308,20 @@ export class McFlowWorld {
 
   envPromptVars() { return {}; }
 
+  webUi() {
+    return {
+      panels: [{ id: 'ledger', title: 'mc-flow 账本', description: '项目流水与最近事件（只读）。' }],
+      invoke: async (panel, method) => {
+        if (panel !== 'ledger') throw new Error(`未知面板: ${panel}`);
+        if (method === 'render' || method === 'mc_render_panel') {
+          if (!this.db) throw new Error('McFlowWorld has not been started');
+          return { ok: true, projects: this.db.listProjects().length, events: this.db.countEvents() };
+        }
+        throw new Error(`未知方法: ${method}`);
+      },
+    };
+  }
+
   async start(host) {
     this.host = host;
     if (!this.dataDir) throw new Error('McFlowWorld requires dataDir');

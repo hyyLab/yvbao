@@ -199,6 +199,11 @@ export class McFlowDb {
     return this.#get('SELECT * FROM projects WHERE project_id=?', projectId);
   }
 
+  countEvents() {
+    const row = this.db.prepare('SELECT COUNT(*) AS n FROM events').get();
+    return Number(row?.n || 0);
+  }
+
   listProjects() {
     return this.#all('SELECT * FROM projects ORDER BY updated_at DESC, project_id ASC');
   }
