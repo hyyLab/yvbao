@@ -266,6 +266,17 @@ function fail(reason) {
   return { text: json({ ok: false, reason }), failed: true };
 }
 
+// Timeout semantics (2026-11-29): retryable failures (SQLite locked/busy/timeout)
+// return timeout:true so the controller treats them as "wait for next round"
+// instead of a hard failure. Everything else stays a real failure.
+function toFailure(error) {
+  const message = String(error?.message || error);
+  if (/locked|busy|timeout/i.test(message)) {
+    return { text: json({ ok: false, timeout: true, reason: message }), failed: true };
+  }
+  return fail(message);
+}
+
 function hasOwn(object, key) {
   return Object.prototype.hasOwnProperty.call(object, key);
 }
@@ -371,7 +382,7 @@ export class McFlowWorld {
       const steps = this.db.createStepsWithEvent(args.project_id, args.steps, { type: 'steps_written', count: args.steps.length });
       return ok({ project_id: args.project_id, steps });
     } catch (error) {
-      return fail(String(error?.message || error));
+      return toFailure(error);
     }
   }
 
@@ -536,7 +547,7 @@ export class McFlowWorld {
       });
       return ok({ change_id: changeId, backup_dir: backup.backupDir, targets, validation });
     } catch (error) {
-      return fail(String(error?.message || error));
+      return toFailure(error);
     }
   }
 
@@ -576,7 +587,7 @@ export class McFlowWorld {
         failed: true,
       };
     } catch (error) {
-      return fail(String(error?.message || error));
+      return toFailure(error);
     }
   }
 
@@ -607,7 +618,7 @@ export class McFlowWorld {
         failed: !result.ok,
       };
     } catch (error) {
-      return fail(String(error?.message || error));
+      return toFailure(error);
     }
   }
 
@@ -622,7 +633,7 @@ export class McFlowWorld {
       const claim = this.db.claimStep(args.step_id, args.owner, leaseSeconds);
       return claim.acquired ? ok({ step_id: args.step_id, ...claim }) : fail('step is already claimed by another owner');
     } catch (error) {
-      return fail(String(error?.message || error));
+      return toFailure(error);
     }
   }
 
@@ -642,7 +653,7 @@ export class McFlowWorld {
       const released = this.db.releaseLease(args.step_id, args.token);
       return released.released ? ok({ step_id: args.step_id, ...released }) : fail('lease token does not own this step');
     } catch (error) {
-      return fail(String(error?.message || error));
+      return toFailure(error);
     }
   }
 
