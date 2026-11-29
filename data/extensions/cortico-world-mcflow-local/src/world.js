@@ -451,7 +451,21 @@ export class McFlowWorld {
       if (!cas.ok || cas.affectedRows !== 1) return fail('lease token is invalid, expired, or no longer owns this step');
       updated = this.db.getStep(args.step_id);
     } else {
-      updated = this.db.updateStep(args.step_id, fields);
+      const entries = Object.entries(fields);
+      const setSql = entries.map(([key]) => `${key}=?`).join(', ');
+      const result = this.db.db.prepare(
+        `UPDATE steps SET ${setSql}, updated_at=?
+         WHERE step_id=?
+           AND NOT (
+             status='RUNNING'
+             AND lease_token IS NOT NULL
+             AND lease_expires_at > datetime('now')
+           )`,
+      ).run(...entries.map(([, value]) => value), new Date().toISOString(), args.step_id);
+      if (Number(result.changes) !== 1) {
+        return fail('step is protected by an active lease; provide its matching lease_token');
+      }
+      updated = this.db.getStep(args.step_id);
     }
     if (hasOwn(fields, 'note')) {
       this.db.addEvent({
@@ -532,10 +546,16 @@ export class McFlowWorld {
       return fail('change_id must contain only letters, numbers, underscores, or hyphens');
     }
     try {
-      const events = this.db.eventsOf('__environment__', 200);
-      const began = events.some((event) => event.change_id === args.change_id
-        && (() => { try { return JSON.parse(event.detail)?.phase === 'begin'; } catch { return false; } })());
-      if (!began) return fail('no matching environment change begin record');
+      const beginEvent = this.db.db.prepare(
+        `SELECT event_id FROM events
+         WHERE project_id='__environment__'
+           AND change_id=?
+           AND json_extract(detail, '$.type')='env_change'
+           AND json_extract(detail, '$.phase')='begin'
+         ORDER BY event_id DESC
+         LIMIT 1`,
+      ).get(args.change_id);
+      if (!beginEvent) return fail('no matching environment change begin record');
       const config = this.#environmentConfig();
       const validation = validateEnvironment(config);
       const targets = validation.files.map((file) => file.path);
