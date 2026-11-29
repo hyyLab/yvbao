@@ -713,7 +713,7 @@ export class McFlowWorld {
     const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>mc-flow ledger panel</title><style>body{font-family:"Microsoft YaHei",sans-serif;background:#1e1e2e;color:#cdd6f4;margin:0;padding:20px}h1{font-size:20px}h2{font-size:16px;margin:24px 0 8px;color:#89b4fa}table{border-collapse:collapse;width:100%;font-size:13px}td,th{border:1px solid #45475a;padding:4px 8px;text-align:left}th{background:#313244}.muted{color:#7f849c;font-size:12px}.card{background:#313244;border-radius:8px;padding:12px 16px;margin-bottom:12px}</style></head><body><h1>mc-flow ledger panel</h1><div class="muted">generated ${new Date().toISOString().slice(0, 19).replace('T', ' ')} UTC</div><h2>projects (${projects.length})</h2>${cards.join('')}<h2>recent events (${events.length})</h2><table><tr><th>time</th><th>project</th><th>what</th></tr>${evRows}</table></body></html>`;
     mkdirSync(resolve(out, '..'), { recursive: true });
     writeFileSync(out, html, 'utf-8');
-    return ok({ path: out, projects: projects.length, events: events.length });
+    return ok({ path: out, projects: projects.length, events: events.length, html });
   }
 }
 
