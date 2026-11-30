@@ -139,5 +139,5 @@ mc_env_begin(change_id="xxx") → 改文件 → mc_env_verify(change_id="xxx")
 
 - 记账/租约/环境备份 → `mc_*`（换 session 靠它恢复）
 - 派活/收结果/验证 → `dispatch_*` + `verify_*`（只给事实，你判定）
-- 状态 → `laoda_state`；渠道 → `notify_route`（sensitive 不外发，priority 只记录）
+- 状态 → `laoda_state` 想查就查（平时靠观察，拿不准/发通知时才查）；渠道 → `notify_route`（sensitive 不外发，priority 只记录）
 - 心跳叫醒 → 自己调 `dispatch_status` / `mc_read`；没有后台 listener 替你推进
