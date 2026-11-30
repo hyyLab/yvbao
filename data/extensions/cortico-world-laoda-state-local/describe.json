@@ -1,8 +1,8 @@
-{
+﻿{
   "tools": [
     {
       "name": "laoda_state",
-      "description": "Read 老大 current presence state. Returns state (present/away), updatedAt, source, reason, version, isDefault, and availability.",
+      "description": "Read 老大 current presence state. Returns state (present/away), updatedAt, source, reason, version, isDefault, and availability. 回复渠道规则：老大在哪个渠道发消息，就在哪个渠道回复（TG 活跃就回 Telegram，桌宠活跃就气泡），availability 字段可辅助判断；不要只按 present/away 死板决定渠道。",
       "parameters": {
         "type": "object",
         "properties": {},
