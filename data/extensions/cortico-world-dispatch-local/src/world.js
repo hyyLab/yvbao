@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 派活与验证 World。
  * 边界：只把 dispatch_task.py 和本地证据检查工具化；回执只给客观字段，
  * 不返回 pass/fail，不替主控判定、不替主控选下一步工具。
@@ -202,7 +202,7 @@ export class DispatchWorld {
   #refs(a = {}) {
     if (!a?.local_path || !a?.reply) return fail('local_path 与 reply 必填');
     const r = checkFileRefs(a.local_path, a.reply);
-    return receipt({ ok: true, refs: r.refs || [], reason: r.reason || null });
+    return receipt({ ok: r.ok !== false, refs: r.refs || [], reason: r.reason || null });
   }
 
   async #test(a = {}) {

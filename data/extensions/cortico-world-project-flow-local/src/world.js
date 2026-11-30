@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 项目完整性状态机 World。
  * 边界：只管项目状态机与自己的库；发消息/开窗口归 agent，通知渠道归 notify_route，派活库只读关联。
  */
@@ -74,7 +74,7 @@ export const TOOL_DECLS = [
   {
     name: 'project_confirm',
     tags: ['write'],
-    description: 'Confirm the current WAITING_CONFIRM step in collaborative mode (老大 present) and advance to the next node.',
+    description: 'Fallback only. Explicitly called by the controller - NOT on heartbeat, NOT by any timer or event listener. When project_flow_fallback.enabled is false returns fallback_disabled and does nothing. Only when explicitly enabled confirms the current WAITING_CONFIRM step and advances; receipt marks executionMode fallback. (老大 present) and advance to the next node.',
     parameters: {
       type: 'object',
       properties: { project_id: { type: 'string', minLength: 1 } },
@@ -109,7 +109,7 @@ const TOOL_SUMMARIES = {
   project_create: { zh: '建项目并唤醒主控拆解；repo/branch 必填。', en: 'Create a project; repo/branch required.' },
   project_decompose: { zh: '主控写入拆解后的步骤链。', en: 'Write decomposed steps.' },
   project_status: { zh: '查项目/步骤/判定证据；心跳醒来先读它。', en: 'Read project state; call first on heartbeat.' },
-  project_confirm: { zh: '协作模式确认当前步骤并推进。', en: 'Confirm current step in collaborative mode.' },
+  project_confirm: { zh: 'Fallback：仅主控显式调用（非心跳/定时器触发）；默认关闭返回 fallback_disabled。', en: 'Fallback: explicit controller call only; disabled by default..' },
   project_cancel: { zh: '取消项目。', en: 'Cancel a project.' },
   project_tick: { zh: 'Fallback：仅主控显式调用（非心跳/定时器触发）；默认关闭返回 fallback_disabled。', en: 'Fallback: explicit controller call only; disabled by default.' },
 };
