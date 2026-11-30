@@ -28,7 +28,7 @@
 | 改文件防乱码 | `notes/system/` 下有实例;规则:PS 改中文文件用 `[IO.File]::ReadAllText/WriteAllText` + UTF8 无 BOM,别用 Set-Content |
 | 讲课 | `notes/teaching/teaching-rules.md` |
 
-- **老大在不在调 `laoda_state` 读权威状态**,不靠猜。`present` → 有实质变化才气泡;`away` → 走 Telegram。敏感内容任何状态不外发,拿不准调 `notify_route({sensitivity})`。
+- **老大在不在,平时靠观察**(在打字/在说话/TG 冒泡→自然知道他在哪、在哪个渠道),`laoda_state` 是想查就查的参考,不是每步必读的权威值;拿不准或要发通知时才查。`present` → 有实质变化才气泡;`away` → 走 Telegram。敏感内容任何状态不外发,拿不准调 `notify_route({sensitivity})`。
 - 项目/派活(2026-11-30 定案):派活走 `dispatch_run/status/collect/harvest` + `verify_*`;记账走 `mc-flow`(`mc_read`/`mc_step`/`mc_event`/租约);旧 `project-flow` 默认关(fallbackEnabled:false),非日常流程。
 
 ## 实操避坑(高频,踩过的)
