@@ -79,12 +79,12 @@ export const TOOL_DECLS = [
     },
   },
   {
-    name: 'verify_test_run', tags: ['read'],
-    description: '在本机执行一次测试命令，回执 exitCode / stdoutTail / stderrTail / durationMs。适用情境：本地终验。不返回 pass/fail——退出码和输出由主控自己判断。',
+    name: 'verify_test_run', tags: ['write'],
+    description: '在本机执行一次测试命令（有副作用），回执 exitCode / stdoutTail / stderrTail / durationMs。适用情境：本地终验。不返回 pass/fail——退出码和输出由主控自己判断。',
     parameters: {
       type: 'object', properties: {
         command: { type: 'string', minLength: 1 },
-        cwd: { type: 'string', description: '可选：工作目录。' },
+        cwd: { type: 'string', description: '可选：工作目录（命令在该目录下执行）。' },
         timeoutSec: { type: 'integer', minimum: 1, description: '默认 120。' },
       }, required: ['command'], additionalProperties: false,
     },
@@ -157,14 +157,14 @@ export class DispatchWorld {
     const args = [a.agent, `--prompt-file=${file}`];
     if (a.mode === 'send-only') args.push('--send-only');
     else { args.push('--bg'); args.push(`--wait=${a.waitSec || 240}`); }
-    const r = await dispatch({ py, script, agent: a.agent, promptText: a.prompt, dataDir: dir, timeoutMs: 15000 })
+    const r = await dispatch({ py, script, args, timeoutMs: 15000 })
       .catch((e) => ({ code: -1, stdout: '', stderr: String(e?.message || e), taskId: null }));
     return receipt({ ok: r.code === 0, agent: a.agent, taskId: r.taskId || null,
       exitCode: r.code, stderr: String(r.stderr || '').slice(0, 400), killed: !!r.killed, mode: a.mode || 'bg' });
   }
 
-  #status(a = {}) {
-    const r = this.#cli(['--status']);
+  async #status(a = {}) {
+    const r = await this.#cli(['--status']);
     if (r.code !== 0) return receipt({ ok: false, exitCode: r.code, stderr: String(r.stderr || '').slice(0, 400) });
     const lines = String(r.stdout || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
     const tasks = [];
@@ -179,16 +179,16 @@ export class DispatchWorld {
     return receipt({ ok: true, tasks });
   }
 
-  #collect(a) {
+  async #collect(a) {
     if (!a?.task_id) return fail('task_id 必填');
-    const r = this.#cli(['--collect', a.task_id]);
+    const r = await this.#cli(['--collect', a.task_id]);
     return receipt({ ok: r.code === 0, taskId: a.task_id, exitCode: r.code,
       reply: String(r.stdout || ''), chars: String(r.stdout || '').length,
       stderr: String(r.stderr || '').slice(0, 400) });
   }
 
-  #harvest(a = {}) {
-    const r = this.#cli(['--harvest', '--json']);
+  async #harvest(a = {}) {
+    const r = await this.#cli(['--harvest', '--json']);
     return receipt({ ok: r.code === 0, taskId: a.task_id || null, exitCode: r.code,
       stdout: String(r.stdout || '').slice(0, 4000), stderr: String(r.stderr || '').slice(0, 400) });
   }
@@ -207,7 +207,7 @@ export class DispatchWorld {
 
   async #test(a = {}) {
     if (!a?.command) return fail('command 必填');
-    const r = await runTest(a.command, (a.timeoutSec || 120) * 1000);
+    const r = await runTest(a.command, (a.timeoutSec || 120) * 1000, a.cwd || null);
     return receipt({ ok: true, exitCode: r.exitCode,
       stdoutTail: String(r.stdout || '').slice(-2000), stderrTail: String(r.stderr || '').slice(-2000),
       durationMs: r.durationMs ?? null });

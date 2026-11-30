@@ -1,0 +1,18 @@
+[scheduler] 自动采集失败（定时触发）: 
+Invalid `400))dbOps.push((tx)=>tx.dailyStock.createMany()` invocation in
+F:\astock-src\.next\dev\server\chunks\[root-of-the-server]__75ba52cf._.js:2458:83
+
+  2455         });
+  2456     }
+  2457 }
+→ 2458 for (const batch of chunk(dailyStockRows, 400))dbOps.push((tx)=>tx.dailyStock.createMany(
+Unique constraint failed on the fields: (`tradeDate`,`stockCode`)
+[scheduler] 自动采集失败（定时触发）: 
+Invalid `400))dbOps.push((tx)=>tx.dailyStock.createMany()` invocation in
+F:\astock-src\.next\dev\server\chunks\[root-of-the-server]__75ba52cf._.js:2458:83
+
+  2455         });
+  2456     }
+  2457 }
+→ 2458 for (const batch of chunk(dailyStockRows, 400))dbOps.push((tx)=>tx.dailyStock.createMany(
+Unique constraint failed on the fields: (`tradeDate`,`stockCode`)

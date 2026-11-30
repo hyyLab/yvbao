@@ -1,0 +1,168 @@
+{
+  "tools": [
+    {
+      "name": "project_create",
+      "description": "Create a project and wake the main controller to decompose it. repo and branch are mandatory.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "goal": {
+            "type": "string",
+            "minLength": 1
+          },
+          "repo": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Repository name, mandatory (e.g. hyyLab/astock)."
+          },
+          "branch": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Branch name, mandatory."
+          }
+        },
+        "required": [
+          "name",
+          "goal",
+          "repo",
+          "branch"
+        ],
+        "additionalProperties": false
+      },
+      "tags": [
+        "write"
+      ]
+    },
+    {
+      "name": "project_decompose",
+      "description": "Write the decomposed steps of a project. Steps run in order: PLAN,CODE,REVIEW,DEBATE,FINAL_REVIEW,FIELD_CHECK,LOCAL_TEST.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "steps": {
+            "type": "array",
+            "description": "Ordered steps. Each {node, task, require, agent?}.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "node": {
+                  "type": "string",
+                  "enum": [
+                    "PLAN",
+                    "CODE",
+                    "REVIEW",
+                    "DEBATE",
+                    "FINAL_REVIEW",
+                    "FIELD_CHECK",
+                    "LOCAL_TEST"
+                  ]
+                },
+                "task": {
+                  "type": "string"
+                },
+                "require": {
+                  "type": "string"
+                },
+                "agent": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "node",
+                "task"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "project_id",
+          "steps"
+        ],
+        "additionalProperties": false
+      },
+      "tags": [
+        "write"
+      ]
+    },
+    {
+      "name": "project_status",
+      "description": "Read project and step status, current node, round, decision evidence. Call this first on heartbeat before acting.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "description": "Project id. Omit to list all running projects."
+          }
+        },
+        "additionalProperties": false
+      },
+      "tags": [
+        "read"
+      ]
+    },
+    {
+      "name": "project_confirm",
+      "description": "Confirm the current WAITING_CONFIRM step in collaborative mode (老大 present) and advance to the next node.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "project_id"
+        ],
+        "additionalProperties": false
+      },
+      "tags": [
+        "write"
+      ]
+    },
+    {
+      "name": "project_cancel",
+      "description": "Cancel a project.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "project_id"
+        ],
+        "additionalProperties": false
+      },
+      "tags": [
+        "write"
+      ]
+    },
+    {
+      "name": "project_tick",
+      "description": "Fallback only. Explicitly called by the controller — NOT on heartbeat, NOT by any timer or event listener. When project_flow_fallback.enabled is false returns fallback_disabled and does nothing. Only when explicitly enabled runs the legacy auto judgment/advance; receipt marks executionMode:\"fallback\".",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "tags": [
+        "write"
+      ]
+    }
+  ],
+  "events": []
+}

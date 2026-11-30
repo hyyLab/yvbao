@@ -1,0 +1,30 @@
+{
+  "tools": [
+    {
+      "name": "voice_say",
+      "description": "把一句话合成语音并当场念出来（本地播放）：合成 WAV、存进 data/voice-local/，同时从这台机器的音箱播出来，回音频时长、字节数和文件路径。一次调用只出一句话，不会自己朗读气泡；想真的用嘴说一句话的时候用它，日常打字别用。",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["text"],
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "description": "要念的那一句话，纯文本。"
+          },
+          "speed": {
+            "type": "number",
+            "description": "语速倍率 0.5~2，1 是原速。不填用配置里的默认值。"
+          },
+          "voice": {
+            "type": "string",
+            "description": "voc_ 开头的音色 id；不填用配置里的音色。"
+          }
+        }
+      },
+      "tags": ["voice", "local"]
+    }
+  ],
+  "events": []
+}

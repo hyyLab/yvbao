@@ -15,7 +15,6 @@ import { join } from 'node:path';
 
 const SNAPSHOT_FILE = 'ocr-heartbeat.json';
 const STATUS_RE = /^([A-Za-z0-9_-]+)\s+([A-Za-z0-9_-]+)\s+(REVIEW|RUNNING|FAILED|CANCELLED|BLOCKED|COMPLETED|PENDING)\s+LEN=(\d+)\s+(\S+)/;
-const ATTENTION_STATUSES = new Set(['REVIEW', 'FAILED', 'BLOCKED']);
 
 function nowIso() { return new Date().toISOString(); }
 function isObj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
@@ -211,20 +210,10 @@ export class HeartbeatScheduler {
     const changed = parsed.tasks.some((t) => prevTasks[t.taskId] !== t.status)
       || Object.keys(prevTasks).some((id) => !(id in nextTasks));
 
-    const attention = parsed.tasks.filter((t) => ATTENTION_STATUSES.has(t.status));
-    let action = 'none';
-    let taskId = '';
-    if (attention.length) {
-      const review = attention.find((t) => t.status === 'REVIEW');
-      const failed = attention.find((t) => t.status === 'FAILED' || t.status === 'BLOCKED');
-      if (review) { action = 'collect'; taskId = review.taskId; }
-      else if (failed) { action = 'harvest'; taskId = failed.taskId; }
-    }
-
+    // 只保留客观事实字段：changed（与上跳快照不同）与任务状态列表。
+    // 不计算 action/taskId 等动作建议——用哪个工具由主控自己判断。
     return {
       status: changed ? 'changed' : 'ok',
-      action: changed ? action : 'none',
-      taskId: changed ? taskId : '',
       detail: { tasks: parsed.tasks, changed },
       snapshot: { tasks: nextTasks },
     };

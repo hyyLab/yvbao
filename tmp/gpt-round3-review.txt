@@ -1,0 +1,89 @@
+收到。我已经看到 `feat/design-review` 有新的提交，分支 HEAD 更新为：
+
+`03a9554a2ce57ad2efe40e605e6f7df72b312589`
+
+提交说明是 `docs: upload runtime files for design review round 3 (config.json redacted, mcflow both copies, deps, todo)`。这次上传正好补充了上一轮缺少的运行时资料、mcflow 副本和依赖文件。我会以这个新提交为审查基准，不再把上一轮的“文件缺失”结论当作当前状态。
+
+初步核对已经发现一个需要优先处理的问题：**mcflow 的两份实体副本中，**`world.js`**&#x20;和&#x20;**`definition.js`**&#x20;内容一致，但&#x20;**`describe.json`**&#x20;不一致，而且两份都没有完整反映当前工具声明。**
+
+- 主目录 `describe.json` 有 12 个工具，缺少 `mc_render_panel`。
+- `node_modules` 副本的 `describe.json` 只有 7 个工具，还缺少 `mc_env_begin`、`mc_env_verify`、`mc_env_check`、`mc_claim`、`mc_lease` 和 `mc_render_panel`。
+- 两份 `world.js` 都已经声明并注册 `mc_render_panel`，所以这是描述文件与运行时代码漂移，不是工具 handler 尚未实现。
+- `mc_render_panel` 的 description 仍写着 “Call on each heartbeat to refresh.”，与你最终裁决中“只返回路径和计数、不要求每跳调用”的方向冲突。
+
+这意味着：不能把这次上传理解为 mcflow 三个文件已经同步完成。尤其不能只检查 `world.js` 是否相同，就认为实体副本一致。
+
+## **这次补充资料后的审查结果**
+
+### **1. 新发现的高优先级问题**
+
+| 优先级 | 文件                                                                      | 发现                                                                         | 判断                              |
+| --- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------- |
+| P0  | `data/extensions/cortico-world-mcflow-local/describe.json`              | 只有 12 个工具，缺少 `mc_render_panel`                                             | 与当前 `TOOL_DECLS` 不一致            |
+| P0  | `data/extensions/node_modules/cortico-world-mcflow-local/describe.json` | 只有 7 个工具，缺少 6 个当前已声明的工具                                                    | 实体副本描述文件明显落后                    |
+| P1  | `data/extensions/pnpm-lock.yaml`                                        | `package.json` 已加入 `cortico-world-mcflow-local`，lockfile importer 中却没有对应依赖 | 需要重新生成并验证 lockfile，不能直接认为依赖状态完整 |
+| P1  | `data/home/companion/config.json`                                       | `project-flow.enabled` 仍为 `true`                                           | 当前配置仍启用旧流程，切换架构前必须明确关闭策略        |
+| P1  | `workspace/ToNextMe.md`                                                 | 仍有大量旧派活规则、project-flow 自动推进规则和机器路径                                         | 尚未达到精简启动规矩及敏感信息迁出的目标            |
+| P1  | `workspace/worlds/think-chinese/ENV_PROMPT.md`                          | 仍有 84 行，保留 `project_tick`、`project_status`、`--collect`、`--harvest` 等旧流程指令  | 尚未完成提示词归位                       |
+| P1  | `workspace/notes/main-controller-manual.md`                             | 仍将 project-flow 描述为完整项目状态机，与最终架构裁决冲突                                       | 必须重写，不能只做局部措辞修改                 |
+
+其中 P0 的两个 `describe.json` 问题尤其明确：当前 `world.js` 中的 `TOOL_DECLS` 有 13 个工具，而主目录描述文件只有 12 个，`node_modules` 描述文件只有 7 个。`definition.js` 已通过 `describeTools(TOOL_DECLS)` 动态生成工具描述，但磁盘上的 `describe.json` 仍然落后。
+
+### **2. 提示词和手册的现状**
+
+我已经读到了这批文件：
+
+- `workspace/CONSTITUTION.md`：38 行，仍然包含讲课时必须同时调用 `voice_say` 和 `pet_say` 的规则。
+- `workspace/ToNextMe.md`：120 行，远超计划中的 20 行上限。
+- `workspace/worlds/think-chinese/ENV_PROMPT.md`：84 行，仍然承担派活、状态机、通知路由等多种职责。
+- `workspace/notes/heartbeat-manual.md`：122 行，仍描述 OCR 读取 `projects.sqlite3`、事件中携带 `--collect` / `--harvest` 行动提示。
+- `workspace/notes/main-controller-manual.md`：197 行，仍然按 mc-flow + project-flow 双系统介绍主控。
+- `workspace/notes/dispatch-workflow.md`：41 行，仍把 project-flow 状态机作为实际推进依据。
+- `workspace/notes/panel-dispatch-quickstart.md`：155 行，包含派活工具、路径和旧流程说明。
+
+这些文件目前适合作为旧系统的基线材料，但不能直接作为新架构的最终手册。尤其要避免只压缩 `ENV_PROMPT.md`，却把相同的旧指令原封不动搬进 `ToNextMe.md` 或其他手册。
+
+### **3. Voice 插件核对**
+
+这次 voice 源码也已经能读到了：
+
+- `data/extensions/cortico-world-voice-local/src/world.js`
+- `data/extensions/node_modules/cortico-world-voice-local/src/world.js`
+
+两份文件内容完全一致。
+
+代码实际流程是：合成音频 → 写入 WAV 文件 → 根据 `play` 配置尝试播放，并返回 `durationMs`、`bytes`、`path`、`played` 等字段。
+
+但有一个需要修正的回执问题：即使 `played` 为 `false`，成功返回时的文字仍然是“念出来了”。结构化字段已经区分播放结果，文字回执却没有区分。你提出的“合成、保存、实际播放分开报告”是必要的，不只是改工具 description。
+
+### **4. 配置和安全检查**
+
+`config.json` 已经上传。我检查到：
+
+- 没有发现明显的明文 API Key 或密码字段。
+- `cloudKeyMask` 仍保留了部分掩码后的 Key 字符片段，建议改成完全不含 Key 片段的占位符。
+- 配置仍包含本机目录、仓库映射和 Python 脚本路径。这些不是凭据，但不适合无必要地进入长期工作区提示词。
+- `project-flow.enabled` 当前仍是 `true`，所以不能把当前运行配置误认为已经完成 Fallback 默认关闭。
+
+本轮没有发现足以据此判断必须轮换 API Key 的证据。
+
+## **还存在的路径问题**
+
+这次资料确实补齐了不少，但 GitHub 仓库中的路径与此前描述的本机实际路径不完全一致：
+
+| 资料                   | 仓库中实际存在的路径                                                     | 状态     |
+| -------------------- | -------------------------------------------------------------- | ------ |
+| Constitution         | `workspace/CONSTITUTION.md`                                    | 已有内容   |
+| ToNextMe             | `workspace/ToNextMe.md`                                        | 已有内容   |
+| think-chinese 提示词    | `workspace/worlds/think-chinese/ENV_PROMPT.md`                 | 已有内容   |
+| 手册                   | `workspace/notes/*.md`                                         | 已有内容   |
+| Voice 本机 Junction 目标 | `data/extensions/local/cortico-world-voice-local/src/world.js` | 未找到该路径 |
+| 远程节点资料               | `data/home/companion/workspace/notes/remote-node-137-180.md`   | 未找到    |
+
+因此，提示词和手册我可以依据已上传的内容继续审查；但 voice 仍需要确认：仓库中的 `data/extensions/cortico-world-voice-local` 是否就是你本机 Junction 实际指向的目录。如果不是，请补充 Junction 目标目录的源码。
+
+另外，`workspace/todo.md` 仍保存着早期第二轮讨论中的旧结论，例如拆出 `mc_env_restore`、等待决定是否退役 project-flow。这些已经被你的最终裁决覆盖，建议在整理新手册时同步处理，避免未来 Session 重新读到旧结论。
+
+**目前的判断：这次上传已经足以继续审查大部分文件清单，不需要你再重复上传 Constitution、ToNextMe、主要手册、config 和 mcflow 两份副本。** 但 mcflow 的描述文件同步、lockfile、提示词旧规则清理，以及 voice 回执问题，都应该进入正式实施检查项。
+
+我没有修改仓库或提交任何代码。下一步可以直接以这次 HEAD 为基准，继续逐项审查 A–I 文件清单，区分必须改、需要联动改和不应该改的文件。

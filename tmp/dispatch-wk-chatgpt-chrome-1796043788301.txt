@@ -1,0 +1,221 @@
+STATE=REVIEW
+GitHub 分支审查报告
+FAIL
+不建议合并，也不建议部署
+
+审查对象：
+- 仓库：hyyLab/yvbao
+- 分支：codebuddy-ultimate-plan
+- Commit：3d27df210053ef422217c33b4e8413be346ff116
+- Commit 文件数：20
+- Commit 时间：2026-11-30
+查看 Commit 3d27df2
+
+先说最重要的发现：这不是一个正常基于现有代码分支的 20 文件修改提交。 我检查了 commit 的文件差异，19 个非空文件全部显示为从零新增（@@ -0,0 +...）；尝试与 feat/design-review 比较时，GitHub 返回 No common ancestor。进一步读取发现，分支中连 README.md、OCR 的 ocr.ts / layout.ts、mcflow 的 db.js / env-integrity.ts 都不存在。
+
+这意味着当前分支实际上是一份不完整的代码树，而不是可以直接合并到原项目的插件补丁。下面仍然逐文件审查其代码内容。
+一、逐文件结论
+A. 新建 dispatch 插件
+文件	结论	具体位置与问题
+cortico-world-dispatch-local/describe.json	有问题	第 44 行：dispatch_status 描述声称状态已归一为四态，并提供 rawStatus；实际 handler 没有实现这两个字段。
+cortico-world-dispatch-local/package.json	文件通过	第 2–18 行：插件名称、入口、API 版本和 describe 路径一致。但分支缺少项目其他文件，不能据此证明插件可加载。
+cortico-world-dispatch-local/src/cli.js	有问题	第 21 行、第 25–35 行：派单固定使用 --bg，超时后杀进程；第 40–58 行：cliQuery 返回 Promise；第 80–93 行：文件引用校验没有限制仓库根目录；第 96–106 行：测试执行器使用 cmd.exe /c 执行任意命令。
+cortico-world-dispatch-local/src/definition.js	文件通过	第 5–16 行：从 world.js 导入 TOOL_DECLS 并投影生成工具描述，单一声明源的做法正确。
+cortico-world-dispatch-local/src/index.js	文件通过	第 1 行：默认导出指向 definition，入口正确。
+cortico-world-dispatch-local/src/world.js	有问题	第 123–127、166–193 行：Promise 未 await，状态、收集、补收三个工具无法正常读取结果；第 149–164 行：派单参数没有真正传递给 CLI；第 196–213 行：校验结果回执存在失真。
+
+dispatch 的主要逻辑问题：
+
+1. 三个工具没有等待 CLI 执行完成。
+
+#cli() 在第 123–127 行返回 cliQuery() 的 Promise，但 #status()、#collect()、#harvest() 都直接读取 r.code、r.stdout、r.stderr，没有 await。
+
+结果是：
+- dispatch_status 读取到的 r.code 是 undefined，通常直接返回失败。
+- dispatch_collect 无法取得回复正文，得到空回复。
+- dispatch_harvest 无法取得补收结果。
+   这是确定的功能性错误，不是风格问题。
+
+2. mode 和 waitSec 参数实际上不起作用。
+- world.js 第 157–159 行构造了 --send-only、--bg 和 --wait 参数。
+- 第 160 行却没有使用这些参数，而是调用 dispatch()。
+- cli.js 第 21 行始终固定传入 --bg。
+因此 send-only 模式无法生效，自定义等待时间也无法生效。
+
+3. 临时文件重复写入且没有清理。
+- world.js 第 154–156 行创建目录并写入 prompt.txt。
+- cli.js 第 15–16 行又写入另一份 prompt 文件。
+- 两处都没有清理临时目录或文件。
+4. 派单超时可能造成重复派单。
+
+cli.js 第 25 行在 15 秒后杀死子进程。若 Python 脚本已经成功提交任务、但还没来得及返回 TASK=，工具就会报告失败且无法取得 taskId。主控重试可能重复派单。
+
+5. 验证工具有安全边界缺失。
+- cli.js 第 80–87 行：join(repoPath, rel) 没有检查最终路径是否仍位于仓库根目录，../ 可以越界。
+- 第 96–106 行：cmd.exe /c 可以执行任意命令，工具却标记为 read。
+- world.js 第 208–213 行：声明了 cwd 参数，但执行函数没有传入它，实际工作目录参数不起作用。
+- world.js 第 196–205 行：#gitDiff() 和 #refs() 无论内部校验是否成功，都返回顶层 ok: true，容易让调用者误认为检查通过。
+6. checkGitDiff() 第 66–74 行只检查未暂存的 git diff，不能覆盖 staged changes 和 untracked files，可能漏报仓库改动。
+B. laoda-state 插件
+文件	结论	具体位置与问题
+cortico-world-laoda-state-local/describe.json	文件通过	第 1–97 行：声明内容与三项工具的设计相符。
+cortico-world-laoda-state-local/src/definition.js	文件通过	第 5–16 行：直接引用 world.js 的 TOOL_DECLS，不再维护第二份 schema。
+cortico-world-laoda-state-local/src/world.js	逻辑通过	第 10–62 行：声明集中；第 84–123 行：工具 handler 和路由实现一致。
+
+这里确认了上一轮讨论的两项语义约束确实被实现：
+- priority 只记录紧急程度，不改变通知渠道。
+- sensitive 无条件返回 suppressed_sensitive，不会外发。
+但有一个分支级问题：world.js 第 5 行导入 ./state.js，而该文件不在当前分支的 20 个文件中，因此当前分支无法完整加载这个插件。
+C. mcflow 插件
+文件	结论	具体位置与问题
+cortico-world-mcflow-local/describe.json	声明数量通过	第 1–349 行：共 13 个工具，与当前 TOOL_DECLS 的 13 个声明数量一致。
+cortico-world-mcflow-local/src/definition.js	文件通过	第 4–20 行：从 world.js 导入 TOOL_DECLS 并生成工具描述。
+cortico-world-mcflow-local/src/world.js	分支不可加载	第 11–16 行：导入 ./db.js 和 ./env-integrity.ts，但这两个文件不在分支中。
+
+mcflow 的声明单源和 13 项工具数量没有发现漂移证据。
+
+但是，这份分支没有 db.js、env-integrity.ts，不能认为 mcflow 已经完成可运行同步。describe.json 数量一致不等于运行时能成功加载。
+D. OCR 插件
+文件	结论	具体位置与问题
+cortico-world-ocr-local/src/heartbeat.js	基本通过，有字段问题	第 167–185 行：事件正文不再输出 collect/harvest 操作指令；但字段与注释不完全一致。
+cortico-world-ocr-local/src/world.ts	有边界遗漏	第 359–388 行：心跳事件先于 OCR 推送；第 360–361 行仍允许跳过整个周期。
+
+OCR 心跳分支核验：
+
+这次修改确实解决了最初指出的主要问题：
+- 第 379–388 行：先推送 [心跳]。
+- 第 391 行：captureText=false 或 allow=false 时，不会取消已经推送的心跳。
+- 第 392–394 行：OCR 失败时，也不会撤销已经推送的心跳。
+- 第 395–402 行：OCR 成功后，屏幕文字作为独立的 ocr.observed 事件发送。
+所以，之前的 captureText=true / allow=false / OCR失败 三个漏推分支已经修复。
+
+但仍有一个严格意义上的遗漏：
+- 第 360 行：!this.host、!autoObserve、this.observing 任一成立，直接返回。
+- 第 355 行：下一轮定时器在本轮 observeTick() 完成前就已经安排。
+当一次观察执行时间超过间隔时，下一次定时器触发会因为 this.observing 为 true 而直接跳过，这个调度周期没有心跳事件。
+
+因此当前实现保证的是：进入有效 observeTick() 后，OCR 分支不会阻止心跳；还不能严格保证每个定时调度周期都产生一条心跳。
+
+heartbeat.js 事件正文：
+
+第 167–185 行已经不再输出 --collect、--harvest 等动作建议，这是正确的。
+
+但字段有轻微漂移：
+- 文件顶部注释提到 changedAt。
+- 实际事件正文输出的是 updatedAt。
+- 正文没有显示 agent 字段。
+另外，#dispatchWatch() 内部第 214–231 行仍然计算 action 和 taskId，不过 eventText() 没有把它们输出成指令，因此目前不构成对主控的动作指示。
+
+还有一个更基础的问题：world.ts 第 9–10 行导入 layout.ts 和 ocr.ts，这两个文件均不在当前分支中。
+E. project-flow 插件
+文件	结论	具体位置与问题
+cortico-world-project-flow-local/src/world.js	门控逻辑通过	第 325–365 行：两层门控实现正确；但插件依赖文件不在分支中。
+
+门控检查结果：
+- 第 331–337 行：只有 fallbackEnabled === true 才执行旧逻辑。
+- 关闭时返回 fallback_disabled，并标注 executionMode: "disabled"。
+- 第 364 行：成功执行时标注 executionMode: "fallback"。
+- 第 592–596 行：配置说明明确要求默认关闭、显式调用，不允许定时器和事件监听隐式推进。
+这部分符合此前裁决。
+
+不过，项目流程插件还依赖 db.js、states.js、engine.js 等文件。当前分支缺少这些文件，因此这只是源码片段层面的门控通过，不代表插件能启动。
+F. Telegram 插件
+文件	结论	具体位置与问题
+cortico-world-telegram-bot-local/src/scheduler.js	有问题	第 42–55、68–76 行：任务执行完后立即删除记录，无法查询执行结果。
+cortico-world-telegram-bot-local/src/world.js	部分通过	第 356–363 行：真实发送回执正确；第 366–459 行：四种发送工具均使用该回执；第 335–349 行：定时发送的结果无法可靠取回。
+
+四种即时发送工具核验：
+工具	回执情况
+telegram_send	通过
+telegram_photo	通过
+telegram_file	通过
+telegram_voice	通过
+
+第 356–363 行的 #sendReceipt() 从 Telegram API 返回值中取真实 chat_id 和 message_id，没有伪造已读状态。这部分实现正确。
+
+但定时发送存在明确缺陷：
+- world.js 第 342–348 行：定时任务创建时返回 message_id: null，并承诺之后可从 telegram_schedule_list 查询 outcome。
+- scheduler.js 第 46–47 行：任务完成时把发送结果存入 entry.outcome。
+- scheduler.js 第 53 行：随后立即执行 this.#timers.delete(id)。
+- scheduler.js 第 68–76 行：列表和 outcome() 只能读取仍在 Map 中的任务。
+所以任务一完成，真实 message_id 就失去了查询入口。
+
+即时发送回执通过，定时发送回执不完整。
+G. 扩展依赖和配置
+文件	结论	具体位置与问题
+data/extensions/package.json	文件通过	第 8–14 行：已登记 dispatch 和 mcflow 的本地 link 依赖。
+data/extensions/pnpm-lock.yaml	文件通过	第 20–40 行：dispatch 和 mcflow importer 均已登记，lock 与 package 依赖方向一致。
+data/home/companion/config.json	严重失败	0 字节，没有任何 JSON 内容。
+
+这是本次最明确的配置错误：
+- 文件确实存在于 commit 中。
+- Blob SHA 是 Git 的空文件 SHA：e69de29bb2d1d6434b8b29ae775ad8c2e48c5391。
+- 文件内容长度为 0。
+- 没有 project-flow.fallbackEnabled:false。
+- 没有 dispatch World 启用配置。
+- 也没有其他原有 World 配置。
+因此 CodeBuddy 所称的“配置已脱敏并设置 fallbackEnabled:false”不成立。不是完成了配置脱敏，而是整个配置文件被提交成了空文件。
+
+二、路径脱敏与敏感信息检查
+未发现明文凭据
+20 个提交文件的静态扫描
+
+检查项	结果
+F:\pet	未发现
+F:\Coopanion	未发现
+明文数据库密码	未发现
+明文 Telegram Bot Token	未发现
+明文 API Key	未发现
+私钥内容	未发现
+PostgreSQL 带密码连接串	未发现
+
+补充两点：
+1. project-flow/src/world.js 第 599 行存在 F:\astock-src，它是仓库映射配置的示例路径，不是你要求排除的 F:\pet 或 F:\Coopanion。
+2. Telegram 和 Breeze 代码中仍有 BREEZE_API_KEY、Token 等变量名及运行时凭据读取逻辑，但在这 20 个文件中没有发现对应的明文凭据值。
+安全结论只覆盖本次 20 个提交文件，不代表 Git 历史、其他分支、.env 或部署目录已经完成凭据审计。
+三、整体阻塞问题
+按严重程度排序：
+P0：分支结构错误
+阻塞合并
+
+Commit 中所有非空文件都是新增文件；与 feat/design-review 没有共同祖先。分支缺失大量原有源文件，不能作为完整项目运行。
+
+P0：config.json 被清空
+阻塞启动
+
+0 字节，不是有效 JSON；Fallback 配置和插件启用配置均不存在。
+
+P1：dispatch 状态/收集/补收工具失效
+核心功能错误
+
+Promise 未 await，三个工具不能正确取得 CLI 执行结果。
+
+P1：dispatch 执行参数和验证安全边界
+需要修复
+
+send-only、waitSec 不生效；任意 shell 执行、路径穿越风险未限制。
+
+P1：Telegram 定时回执
+功能不完整
+
+任务完成后立即删除 outcome，无法取得 message_id。
+
+P2：OCR 心跳严格周期保证
+边界遗漏
+
+正常 OCR 分支已修复，但忙状态下会跳过调度周期。
+
+四、最终裁决
+FAIL
+不通过本次验收。
+
+主要理由：
+1. 分支没有基于原项目历史，且缺失大量运行依赖。
+2. config.json 是空文件。
+3. dispatch 有三个确定失效的工具。
+4. dispatch 测试执行器和文件引用校验缺少安全边界。
+5. Telegram 定时发送无法取回真实发送回执。
+
+哪些部分值得保留： laoda-state 单一声明源、mcflow 的 13 项声明投影、project-flow Fallback 硬门控、Telegram 即时发送回执，以及 OCR 先推心跳再做 OCR 的主方向。这些实现方向基本正确，但不能抵消上述阻塞问题。
+
+本次只做了 GitHub 读取和静态审查，没有修改任何代码，也没有提交任何文件。由于分支缺失依赖文件，无法在这份分支上完成真实的 Node 加载、构建和运行测试；因此本报告中的“通过”仅表示对应文件的静态实现符合预期，不代表集成测试通过。

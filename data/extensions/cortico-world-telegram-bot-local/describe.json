@@ -1,0 +1,416 @@
+{
+  "tools": [
+    {
+      "name": "telegram_send",
+      "description": "Send a Telegram text message. By default it goes to the chat of the most recent inbound message, or to the configured default chat_id, or to an explicit chat_id. Sends immediately unless schedule is given.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "description": "Message text, up to 4096 characters."
+          },
+          "chat_id": {
+            "type": "string",
+            "description": "Optional target chat id. Defaults to the last inbound chat."
+          },
+          "parse_mode": {
+            "type": "string",
+            "enum": [
+              "MarkdownV2",
+              "HTML"
+            ],
+            "description": "Optional formatting mode."
+          },
+          "inline_keyboard": {
+            "type": "array",
+            "description": "Array of button rows, each button {text, callback_data} or {text, url}. Callback presses arrive as telegram-bot.message events with kind callback.",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "description": "Button label."
+                  },
+                  "callback_data": {
+                    "type": "string",
+                    "description": "Callback payload sent back on press (max 64 bytes)."
+                  },
+                  "url": {
+                    "type": "string",
+                    "description": "Opening URL instead of a callback."
+                  }
+                },
+                "required": [
+                  "text"
+                ]
+              }
+            }
+          },
+          "schedule": {
+            "type": "string",
+            "description": "Optional send time: +30s / +5m / +2h, ISO 8601, or Unix timestamp. Omit to send now."
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "tags": [
+        "write"
+      ],
+      "summary": {
+        "zh": "发 Telegram 文字给最近会话或指定 chat_id。",
+        "en": "Send Telegram text to the last chat or an explicit chat_id."
+      }
+    },
+    {
+      "name": "telegram_photo",
+      "description": "Send a Telegram photo. photo may be a local absolute file path, an http(s) URL, or a Telegram file_id.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "photo": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Local absolute path, http(s) URL, or file_id."
+          },
+          "caption": {
+            "type": "string",
+            "maxLength": 1024,
+            "description": "Optional caption."
+          },
+          "chat_id": {
+            "type": "string",
+            "description": "Optional target chat id."
+          },
+          "inline_keyboard": {
+            "type": "array",
+            "description": "Array of button rows, each button {text, callback_data} or {text, url}. Callback presses arrive as telegram-bot.message events with kind callback.",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "description": "Button label."
+                  },
+                  "callback_data": {
+                    "type": "string",
+                    "description": "Callback payload sent back on press (max 64 bytes)."
+                  },
+                  "url": {
+                    "type": "string",
+                    "description": "Opening URL instead of a callback."
+                  }
+                },
+                "required": [
+                  "text"
+                ]
+              }
+            }
+          },
+          "schedule": {
+            "type": "string",
+            "description": "Optional send time: +30s / +5m / +2h, ISO 8601, or Unix timestamp. Omit to send now."
+          }
+        },
+        "required": [
+          "photo"
+        ],
+        "additionalProperties": false
+      },
+      "tags": [
+        "write"
+      ],
+      "summary": {
+        "zh": "发 Telegram 图片（本地路径、URL 或 file_id）。",
+        "en": "Send a Telegram photo (local path, URL or file_id)."
+      }
+    },
+    {
+      "name": "telegram_file",
+      "description": "Send a Telegram document from a local absolute file path (under 48 MB).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Local absolute path of the file."
+          },
+          "caption": {
+            "type": "string",
+            "maxLength": 1024,
+            "description": "Optional caption."
+          },
+          "chat_id": {
+            "type": "string",
+            "description": "Optional target chat id."
+          },
+          "inline_keyboard": {
+            "type": "array",
+            "description": "Array of button rows, each button {text, callback_data} or {text, url}. Callback presses arrive as telegram-bot.message events with kind callback.",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "description": "Button label."
+                  },
+                  "callback_data": {
+                    "type": "string",
+                    "description": "Callback payload sent back on press (max 64 bytes)."
+                  },
+                  "url": {
+                    "type": "string",
+                    "description": "Opening URL instead of a callback."
+                  }
+                },
+                "required": [
+                  "text"
+                ]
+              }
+            }
+          },
+          "schedule": {
+            "type": "string",
+            "description": "Optional send time: +30s / +5m / +2h, ISO 8601, or Unix timestamp. Omit to send now."
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "additionalProperties": false
+      },
+      "tags": [
+        "write"
+      ],
+      "summary": {
+        "zh": "发 Telegram 文件（本地路径上传）。",
+        "en": "Send a Telegram document from a local path."
+      }
+    },
+    {
+      "name": "telegram_voice",
+      "description": "Say something with a voice message: text is synthesized with Breeze TTS (voice voc_u3nxkd5578wc) and sent as a Telegram voice note. Alternatively pass a local audio file / file_id to send as-is.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "Text to synthesize and speak. Either text or voice is required."
+          },
+          "voice": {
+            "type": "string",
+            "description": "Local audio file path or file_id to send directly instead of TTS."
+          },
+          "speed": {
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 2,
+            "description": "TTS speed, default 1."
+          },
+          "caption": {
+            "type": "string",
+            "maxLength": 1024,
+            "description": "Optional caption."
+          },
+          "chat_id": {
+            "type": "string",
+            "description": "Optional target chat id."
+          },
+          "inline_keyboard": {
+            "type": "array",
+            "description": "Array of button rows, each button {text, callback_data} or {text, url}. Callback presses arrive as telegram-bot.message events with kind callback.",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "description": "Button label."
+                  },
+                  "callback_data": {
+                    "type": "string",
+                    "description": "Callback payload sent back on press (max 64 bytes)."
+                  },
+                  "url": {
+                    "type": "string",
+                    "description": "Opening URL instead of a callback."
+                  }
+                },
+                "required": [
+                  "text"
+                ]
+              }
+            }
+          },
+          "schedule": {
+            "type": "string",
+            "description": "Optional send time: +30s / +5m / +2h, ISO 8601, or Unix timestamp. Omit to send now."
+          }
+        },
+        "additionalProperties": false
+      },
+      "tags": [
+        "write"
+      ],
+      "summary": {
+        "zh": "文字→Breeze 合成语音发语音消息，或直接发本地音频/file_id。",
+        "en": "Text-to-speech via Breeze as a voice note, or send an existing audio file/file_id."
+      }
+    },
+    {
+      "name": "telegram_answer_callback",
+      "description": "Answer an inline-keyboard callback (stop the loading spinner / show a short toast).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "callback_query_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "From the callback event meta.callbackQueryId."
+          },
+          "text": {
+            "type": "string",
+            "description": "Short toast text (max 200)."
+          },
+          "show_alert": {
+            "type": "boolean",
+            "description": "Show as an alert dialog instead of a toast."
+          }
+        },
+        "required": [
+          "callback_query_id"
+        ],
+        "additionalProperties": false
+      },
+      "tags": [
+        "write"
+      ],
+      "summary": {
+        "zh": "回答内联键盘回调，消掉转圈。",
+        "en": "Answer an inline-keyboard callback to stop the spinner."
+      }
+    },
+    {
+      "name": "telegram_status",
+      "description": "Show the Telegram Bot connection, bound bot account, last inbound message, scheduled jobs and last error.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      },
+      "tags": [
+        "read"
+      ],
+      "summary": {
+        "zh": "查看 Telegram Bot 连接、账号、定时任务和错误。",
+        "en": "Show the Telegram Bot connection, account, scheduled jobs and errors."
+      }
+    },
+    {
+      "name": "telegram_events",
+      "description": "Read archived Telegram events by kind and time. kind supports * (message/*, callback/*).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "Event kind or glob: message/private, callback/*."
+          },
+          "since": {
+            "type": "string",
+            "description": "ISO 8601 lower bound, inclusive."
+          },
+          "until": {
+            "type": "string",
+            "description": "ISO 8601 upper bound, inclusive."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum events to return (1-100, default 30)."
+          },
+          "raw": {
+            "type": "boolean",
+            "description": "Include meta.raw. Default true."
+          }
+        }
+      },
+      "tags": [
+        "read"
+      ],
+      "summary": {
+        "zh": "按类型和时间查已归档的 Telegram 事件（含按钮回调）。",
+        "en": "Read archived Telegram events (including keyboard callbacks)."
+      }
+    },
+    {
+      "name": "telegram_schedule_list",
+      "description": "List pending scheduled messages.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      },
+      "tags": [
+        "read"
+      ],
+      "summary": {
+        "zh": "列出待发送的定时任务。",
+        "en": "List pending scheduled messages."
+      }
+    },
+    {
+      "name": "telegram_schedule_cancel",
+      "description": "Cancel a scheduled message by job id.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Job id from telegram_schedule_list."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "tags": [
+        "write"
+      ],
+      "summary": {
+        "zh": "按 id 取消定时任务。",
+        "en": "Cancel a scheduled message by id."
+      }
+    }
+  ],
+  "events": [
+    {
+      "type": "telegram-bot.message",
+      "description": {
+        "zh": "一条 Telegram 消息；正文是可读的一行，meta.raw 是原始更新。",
+        "en": "A Telegram message; text is a readable line and meta.raw is the original update."
+      },
+      "trigger": "debounce"
+    }
+  ],
+  "prompts": [
+    {
+      "key": "worlds.telegram-bot.env",
+      "title": "提示词",
+      "role": "envPrompt",
+      "content": ""
+    }
+  ]
+}

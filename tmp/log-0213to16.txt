@@ -1,0 +1,35 @@
+﻿9569f552|build(package.json): 版本 0.2.16
+0c851c3e|perf(core): 用量账本分块读并在块间让出事件循环，存储清单的条数不再全量读
+bd4e35e2|fix(worlds/minecraft): 外部服务器记住断开，重连没成不再触发投递
+6dcf0052|fix(core): World 给的事件 ts 落库时换成部署时区的写法
+1f5c6617|fix(core): 音频与视频附件按类型落盘，带参数的 mime 也认 (#327)
+83623831|build(package.json): 版本 0.2.15
+859c444a|docs(core): sessions.md 不复述 provider 的去图重发
+c4c8a6aa|fix(providers/transport): 去图重发只认 400 和 413
+f04e923d|fix(providers): bind 给没有自己做图片回落的实例套一层 ImageFallback
+96bb3d6b|fix(providers/transport): 图片没发出去的说明另起一行
+bd146a10|fix(providers): 带图请求被拒时去掉图片重发一次
+0848811a|fix(providers/transport): 413 一律算作上下文超限
+5d0e2d51|fix(providers/transport): 回放的调用名里端点不收的字符换成下划线
+90b38c3f|test(bots/cormini): 删掉用真子进程占文件的 memory-busy 测试
+2cc37d44|fix(memory): retry atomic writes under Windows file contention
+00dfd0a6|docs(qq): 推荐的协议端改为 NapCat,SnowLuma 仓库已下架
+a2a16375|docs(core): WakeBus 五种触发模式补中文名
+50fb8c04|docs(worlds): 五种投递触发方式补中文名
+fd2cbccc|build(package.json): 版本 0.2.14
+aefccc6b|perf(webui): 时间线重画铺完再滚到底，不再逐条强制排版
+99a4aa4b|docs(extensions): extensions.md 的 owner 加上 extension-check.ts,用例头注释只留行为
+5129f487|test(providers/llamacpp): select the platform default backend
+0fbc60eb|fix(core): recognize renamed lock owners on macOS
+028b60e1|docs(AGENTS.md): 导出名前缀用 id 的 PascalCase 写法，id 本身小写
+6f9502b0|fix(extensions): check:extension 按 WebUI 页 id 的规则校验扩展 id
+193a0581|feat(core): Persona 的注入接口可带附件
+39146c12|fix(core): 候选通道的附件同 pushEvent 落库
+e5e7a422|fix(core): fork 的工具回执保留附件
+cbfb61c0|fix(extensions): WebUI 面板发加载时读进内存的字节，重启前与运行中的版本一致
+29c81f00|refactor(webui): 删掉「我的 World」名称旁入口那段复述界面的注释
+fda67f14|docs(webui): 更新已装但进程未重启的 World 留在原位，名称旁是重启入口
+ba10e919|feat(webui): 更新了但仍在运行的 World 留在原位，等进程重启
+7dee158d|fix(bots/cormini): 上下文与交接的说明写现在的页名「模型供应商」
+8526fec3|fix(persona): 上下文与交接配置组按页面语言显示
+6b3e749e|fix(extensions): 市场索引的标签、备注与拉黑原因按 11 种界面语言取

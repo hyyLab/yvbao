@@ -1,0 +1,39 @@
+{
+  "name": "cortico-world-telegram-bot-local",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Telegram 机器人：文字聊天、发图片、发文件。本地插件，不会被市场更新覆盖。",
+  "license": "MIT",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "src",
+    "describe.json",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "cortico-world",
+    "cortico",
+    "coopanion",
+    "telegram",
+    "bot",
+    "chat",
+    "local"
+  ],
+  "cortico": {
+    "kind": "world",
+    "api": 6,
+    "displayName": "Telegram 机器人",
+    "tags": [
+      "im",
+      "local"
+    ],
+    "webUiClient": "src/webui/client.js",
+    "describe": "describe.json"
+  }
+}

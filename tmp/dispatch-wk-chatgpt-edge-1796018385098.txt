@@ -1,0 +1,2 @@
+STATE=FAILED
+CDP 派发失败：RuntimeError: CDP 端口 9222 存在多个匹配标签页，拒绝误派发；请收紧 tab_match：新聊天 [https://chatgpt.com/c/local-chatgpt%3A4dbfb4af-6abb-4355-ad49-cc14f969b2e0]; 完成策略性能修复 [https://chatgpt.com/c/6b0c6ab3-db34-83ee-b9ba-6bf9d2739776]

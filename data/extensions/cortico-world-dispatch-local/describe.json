@@ -147,7 +147,7 @@
     },
     {
       "name": "verify_test_run",
-      "description": "在本机执行一次测试命令，回执 exitCode / stdoutTail / stderrTail / durationMs。适用情境：本地终验。不返回 pass/fail——退出码和输出由主控自己判断。",
+      "description": "在本机执行一次测试命令（有副作用），回执 exitCode / stdoutTail / stderrTail / durationMs。适用情境：本地终验。不返回 pass/fail——退出码和输出由主控自己判断。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -157,7 +157,7 @@
           },
           "cwd": {
             "type": "string",
-            "description": "可选：工作目录。"
+            "description": "可选：工作目录（命令在该目录下执行）。"
           },
           "timeoutSec": {
             "type": "integer",
@@ -171,7 +171,7 @@
         "additionalProperties": false
       },
       "tags": [
-        "read"
+        "write"
       ]
     }
   ],

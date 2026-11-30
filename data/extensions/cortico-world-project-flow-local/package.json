@@ -1,0 +1,18 @@
+{
+  "name": "cortico-world-project-flow-local",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "项目完整性状态机：拆解→派单→博弈→终审→实地检查→本地测试→交付。本地插件，不会被市场更新覆盖。",
+  "license": "MIT",
+  "main": "./src/index.js",
+  "exports": { ".": "./src/index.js" },
+  "files": ["src", "describe.json"],
+  "engines": { "node": ">=22" },
+  "keywords": ["cortico-world", "cortico", "coopanion", "project", "workflow", "local"],
+  "cortico": {
+    "kind": "world",
+    "api": 6,
+    "displayName": "项目完整性状态机",
+    "describe": "describe.json"
+  }
+}

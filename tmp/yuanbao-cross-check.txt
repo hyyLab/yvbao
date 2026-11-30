@@ -1,0 +1,119 @@
+﻿已按 feat/design-review @ 395bc65 逐文件核对：设计文档、workspace/worlds/think-chinese/ENV_PROMPT.md（分支上实际 83 行，不是审计写的 44 行）、两个流程插件源码、6 份 notes、persona/ 前缀装配。结论先行：两处张力都成立，但审计把问题说轻了——(1) 的根因不是"提示词太胖"，而是"前缀里没有可信的规则指针"；(2) 不是"三种意见平权"，而是有明确上位定调，另外两处是跑偏。
+
+1. 环境提示词 overweight：同意瘦身，但"瘦身"本身不是修复
+
+我的立场：方向同意，但只删 ENV_PROMPT 会复发，甚至已经复发了。规则现在至少散在 5 个地方：ENV_PROMPT 内嵌、workspace/CONSTITUTION.md 的钩子、workspace/ToNextMe.md、workspace/notes/*、以及工具 description / 事件正文里。作者把规则抄进前缀，是因为 notes 不进前缀——这是代偿，不是笔误。只删不建通道，下一次还会以别的形式回填。
+
+三个更硬的事实，审计没说或说错了：
+
+• design/工具设计原则与当前客观情况.md:121 说 CONSTITUTION.md 含"状态联动 + 远程节点 + 项目自动/协作"，实际这些内容在 workspace/ToNextMe.md:21-38；CONSTITUTION.md 只有人设 + 一句"干活规则在 ToNextMe.md，干活前读那份"（:33）。而 ToNextMe.md 同样不进前缀——宪法指定的开工必读入口本身就不可达。
+
+• persona/persona.ts:137-160 的 foldedLines() 会在路径超阈值时把 WORKSPACE 子树折成一行，连"只列文件名"都可能做不到；审计 :108/:112 低估了不可达程度。
+
+• 同类违反不止一份：data/extensions/cortico-world-telegram-bot-local/src/ENV_PROMPT.md:5-11 共 7 行逐条写 telegram_send/photo/file/voice/status/schedule_* 的用法与参数，而 src/definition.js:76-79 的事件定义反而写对了"输入含义"。同一扩展里两段职责是反的，审计只点了 think-chinese 那一份。
+
+关键判断：不是"被删的都塞进 tool descriptions"。路由表、坐标、验收规矩、协作流程是策略 / 会漂移的运行时状态 / 知识，塞进 description 只会把 tool schema 变成第二本 ENV_PROMPT。description 只承接"这个工具的入参、返回、边界、不能干什么"——laoda_state_set 的推断禁令（laoda-state-local/describe.json:12）、notify_route 的"只决策不投递"（:29）就是正确范例，ENV_PROMPT :18、:21 再抄一遍纯属冗余。
+
+三层怎么切（现状 → 去处）
+
+留在 env prompt（压到 ~12 行，只答三问）
+
+留 处理
+
+ENV_PROMPT.md:3 指挥枢纽、非执行者；:68 帮手产出是输入、最终决定权在老大 合成 2–3 句"你是谁"
+
+:5-7 不长时间阻塞的行动边界 只留"长活拆短或派出去、不阻塞心跳"；sh/end_turn/timeoutMS 细节删（工具用法）
+
+:27 能听/能看以环境说明为准 保留"这是哪儿"
+
+新增：一段规则索引指针 明确 ToNextMe.md（开工必读）→ notes/laoda-on-dispatch.md（最高定调）→ notes/heartbeat-manual.md（心跳唯一权威），并写明冲突时以定调为准。指针不含细节
+移到 tool descriptions
+现状 落点
+
+:16 每次 session 调 laoda_state；:18-19 状态推断纪律 data/extensions/cortico-world-laoda-state-local/describe.json:5,12（已有，删 ENV_PROMPT 副本）
+
+:21 notify_route 只决策、敏感内容不外发 同上 :29（已有）+ ToNextMe.md:21-24
+
+:29 PASS ≠ 确认、:31 新建项目流程 若暂留 project-flow：.../project-flow-local/describe.json:99,116（已有）；按第 2 节结论应整体删
+
+:35-37 心跳 action 对照 输入侧写进 ocr.heartbeat 事件定义；heartbeat_tick 的 description；细节留 notes/heartbeat-manual.md
+
+:81-82 --harvest / --collect 语义 派活工具/脚本 description；notes/panel-dispatch-quickstart.md:62-63 已有
+
+清理反向污染 删 .../project-flow-local/src/definition.js:29 事件描述里的"主控按 notify_route 投递"；删 src/world.js:292 事件正文里 请调 notify_route({sensitivity:'normal'})（还顺手替主控判了敏感度）；把 mcflow-local/src/world.js:68,256、project-flow-local/src/world.js:65,99 里 "Call first on every heartbeat" 改成"返回什么"，节奏归 notes
+
+保持 on-demand notes（会变的、要审计的，一律不进前缀）
+
+• ENV_PROMPT.md:9-11 派活超时 → notes/dispatch-workflow.md:7 / notes/panel-dispatch-quickstart.md（已有）
+
+• :23-33 项目状态机、:20 away 自动模式 → 按第 2 节结论删除，不搬
+
+• :39-52 路由表 → notes/panel-dispatch-quickstart.md:117-119（已有且更全）；若想自描述，只给 dispatch 的 agent 参数列 enum 可选值，不要 13 条中文规则
+
+• :54-56 屏幕坐标 (510,617) → notes/panel-dispatch-quickstart.md:133-139（已注明"坐标不固定、以截图为准"）；运行时由 OCR/截图工具回执给，不写死在常驻前缀
+
+• :58-60 文件所有权、:62-64 CodeBuddy 终验、:70-76 汇报验证、:78-83 红线 → notes/panel-dispatch-quickstart.md:119-122,72-75、notes/dispatch-workflow.md:17-20、ToNextMe.md、notes/laoda-on-dispatch.md
+
+配套必做（否则等于没修）
+
+1. persona/PREFIX.md:6 的 WORKSPACE 段 + persona/persona.ts:125-160：把折行清单改成带优先级的必读索引，让 CONSTITUTION 的钩子变成可执行指针。
+2. data/extensions/cortico-world-telegram-bot-local/src/ENV_PROMPT.md：只留 :1-4,13，:5-11 搬进各工具 description。
+3. 修 design/工具设计原则与当前客观情况.md:121,122,143 的事实（83 行、CONSTITUTION 内容归属），并把 telegram ENV_PROMPT 登记进偏差表。
+
+2. 三种意见谁赢：laoda-on-dispatch.md 的定调赢，project-flow 降级
+
+我的立场：决策归主控、状态机只做薄账本（notes/laoda-on-dispatch.md + notes/mc-flow-design.md + docs/mc-flow-handoff.md 这一派）。dispatch-workflow.md:30 的"以插件状态机为准"和 cortico-world-project-flow-local 的自动判定/确认/推进应废弃或降级，而不是让上位定调去迁就代码。审计 :150-155 写"三者并存，尚未统一"抹平了优先级，我不接受这个框架。
+
+为什么：
+
+1. 权威链本来就清楚。laoda-on-dispatch.md:3 是"老大定调"，:44-47 明说"away 自动跑、状态机替我做决策是伪需求……状态机只该是账本，决策全在主控"，:54-60 并列成铁律；mc-flow-design.md:4,8-14,46 逐条把"自动判定/away 自动确认/present-away 决定模式"列为旧插件罪状；docs/mc-flow-handoff.md:12 铁律 1 同文。连 main-controller-manual.md:6 都自己声明"本指南与那份定调冲突时，以那份为准"。所以是一份上位定调 + 两份下位文档/实现跑偏，不是三种平权意见。
+2. "以插件状态机为准"这一派自相矛盾且最弱。dispatch-workflow.md:30 是 11-28 旧链附注，同一份文档 :11-26（11-29 定稿）却写"我结合本地生产环境拍板""节点之间怎么走我灵活、不层层请示""我只在拍板和终验两个点出手"。更讽刺的是所谓"主控拆解"是假的：project_decompose 写入的节点顺序被 src/world.js:506-514 的固定 #nextNode 覆盖，找不到节点还会 :525-529 自动补建步骤——"权威"其实是硬编码路由表。
+3. 代码还有第四处越界，审计完全没列。src/world.js:353-369 的 #presenceMode() 直接读另一个 World 的私有 laoda-state.json，绕过 laoda_state 工具与事件层；:376-381 在 away 下自动 #confirmStep(...,'auto')。这既违反四层边界（World 是外部环境唯一边界），又正是 mc-flow-design.md:12,26 明令废除的行为（项目层不该有 WAITING_CONFIRM）。
+4. 诚实认知论上站不住。src/engine.js:57,94,104 的 JUDGES 是关键词匹配，:73-79 的 judgeReview 恒定 pass:true，结果却写进 decision 和阶段推送（:481-500）——基础设施替主控下了 verdict。laoda-on-dispatch.md:38 已经亲自点破"号称客观证据实际还是关键词匹配"。这违反设计原则第 2、4 条（只陈述可验证事实、判断留主控）。
+5. 反方的合理内核要保留：老大确实要"固定流程 + 显式状态"（laoda-on-dispatch.md:12-18），所以不能退回纯口头派活。赢的是账本化：cortico-world-mcflow-local 的 7 个账本工具 + 事件日志 + 租约就是落点（其 src/world.js:3-5 也声明不调度/不判定/不确认）。project-flow 里唯一值得留的是 engine.js:149-177 的 checkGitDiff / checkFileRefs 和 runTest 的 exit code——但改成回执给事实，别返回 pass。
+
+具体改动清单
+
+文件 动作
+
+workspace/notes/dispatch-workflow.md:30 删"实际推进以插件状态机为准"，改为"推进以主控决策为准；mc_* 账本只记录状态，不代替判定"
+
+workspace/notes/main-controller-manual.md:67-147,191-196 第 2 节整段 project-flow 自动流水线教程标为已废弃/存档；保留 :6 优先级声明
+
+workspace/notes/heartbeat-manual.md:64-74,90 删 project_status → project_tick 两步与"away 自动确认、自动推进"，改为"每跳主控读 mc_read 后自己决定；present/away 只影响通知渠道"
+
+workspace/ToNextMe.md:35-38、workspace/worlds/think-chinese/ENV_PROMPT.md:20,23-33 同步删自动模式/状态机段
+
+data/extensions/cortico-world-project-flow-local/ 加 DEPRECATED.md；保持 definition.js:22 的 enabled:false 并在 describe.json/definition.js 描述标注 deprecated；心跳停止调 project_tick
+
+.../src/world.js 删 #presenceMode / #confirmStep(...,'auto') / #advanceProject 的自动分支；:506-514 固定路由改为由主控写入的顺序驱动
+
+.../src/engine.js:50-116 JUDGES 改为 collectEvidence()，只返回 {gitDiff, fileRefs, exitCode, replyLen, verdictText}，不返回 pass
+
+design/工具设计原则与当前客观情况.md:150-155 D 段改写为"上位定调已明确，下位文档与实现待对齐"，并引用新建的单一权威声明
+
+建议新增 design/决策优先级.md（或 workspace/notes/PRECEDENCE.md）：写明 老大定调 > 设计原则 > 设计书/交接铁律 > 手册 > 代码现状，并规定"以 X 为准"只允许在这一处出现。现在 laoda-on-dispatch.md:54、main-controller-manual.md:6、heartbeat-manual.md:4、dispatch-workflow.md:30 四处各自宣称权威，本身就是问题。
+
+3. 审计漏掉的违反（按严重度）
+
+1. 事件正文/工具回执塞指令与主观判定（违反原则 1「事件/工具分开」、2「回执诚实」、4「诚实认知论」）。project-flow-local/src/world.js:292 事件正文写死 请调 notify_route({sensitivity:'normal'})；src/engine.js:136-146 生成 ✅ 完成 / ❌ 未过、接下来：X 带失败原因重做；src/world.js:165 回执给 next: '主空调 project_decompose 拆解项目'。审计 C 表却判"回执总体诚实 / notify_route、mc_* 合格"，完全没查状态机的输出面。→ 事件只留 node/round/evidence/nextNode 客观字段，指令与判定删除。
+
+2. describe.json 与源码漂移，模型看不到手册教的工具。mcflow-local/src/world.js:253-265 有第 13 个工具 mc_render_panel，而 mcflow-local/describe.json 只有 12 个、缺它；main-controller-manual.md:58 却教主控用 mc_render_panel。审计 :90 写"12（账本 7 + 环境 3 + 租约 2 + 面板 1）"括号相加是 13，自相矛盾。同理 project-flow-local/src/definition.js:29-30 的 events 描述与 describe.json:170-173 不一致，且分支里没有契约测试目录。→ 从 WorldDefinition.describe 单一来源生成 describe.json，加 CI 一致性检查；审计只说了"两处并存"，没说内容冲突。
+
+3. 工具 description 里塞调度策略。mcflow-local/src/world.js:68,256 与 describe.json:86（"Call first on every controller heartbeat" / "Call on each heartbeat to refresh"）、project-flow-local/src/world.js:65,99（"Call this first on heartbeat"）。description 该声明"这个工具做什么、返回什么"，"每跳必调"是主控的流程决策。→ 删节奏，留语义；节奏归 notes/heartbeat-manual.md。
+
+4. project_tick 应按原则 3 定性为明令禁止的大工具。src/world.js:326-343,371-504 无参数、一次遍历所有 RUNNING 项目、内聚补发推送/读状态/派单/查状态/collect/判定/推进/自动确认/跑测试 9 类动作——就是原则 :55-57 举的 find_and_walk_and_gather_and_eat()。模型无法选择项目、跳过、重试、只做一步，还违反"面向未来设计 / 最小先验干预 / 主动性优先（以不行动为默认）"。审计只写"内聚 9 个动作"，没按粒度原则定性和指出批量跨项目不可控。→ 拆成 project_read / dispatch_step / collect_step / record_decision / advance_step 原子工具，或按第 2 节直接废掉。
+
+5. 薄账本自己也在机械替决策。mcflow-local/src/world.js:3-5 声明"never advances, judges, confirms"，但 #envVerify（:583-620）在校验失败时自动 restoreEnvironment() 回滚部署文件（src/env-integrity.ts:226-262），main-controller-manual.md:54 还写"不用你手动回滚"。这是"以不行动为默认、判断留主控"的直接违反。审计把 mc_* 整体判为合格。→ mc_env_verify 只回执 {ok:false, drift, backupDir}，回滚改由主控显式调用 mc_env_restore。
+
+6. 纯提示词"假 World"绕过三段式。workspace/worlds/think-chinese/ 只有 ENV_PROMPT.md，没有 World 代码、没有事件定义、没有工具定义，靠 worlds/<id>/ 覆盖链（审计 :95,115 承认）注入 83 行规则。一个只有①没有②③的目录占据 World 注入位，是结构绕过，审计只在"注意"里提了事实、没进偏差表。→ 要么给它补一个最小 World（把派活规则变成事件+工具），要么把 83 行迁回 workspace/notes/，取消该覆盖目录。
+
+7. 跨 World 越界读私有状态。project-flow-local/src/world.js:353-369 直接读 data/laoda-state/laoda-state.json，绕过 laoda_state 工具与事件层，并用 away/present 当模式开关。违反四层边界，也与 laoda-on-dispatch.md:44、mc-flow-design.md:12 冲突。→ 删除该读取；若确需联动，通过工具调用或事件，不用文件路径。
+
+8. telegram ENV_PROMPT 同类违反（见第 1 节，src/ENV_PROMPT.md:5-11）：src/definition.js:76-79 已经示范了事件定义该怎么写，正好照它把工具用法搬回 description。
+
+顺带：审计基线自身要修。design/工具设计原则与当前客观情况.md 除了 :121 记错 CONSTITUTION、:122/:143 把 83 行写成 44 行、:90 工具数算术矛盾，还有一批悬空指针：:133 与 ToNextMe.md:11 指向的 notes/agent-dispatch/codebuddy-cli-manual.md、CONSTITUTION.md:23 指向的 notes/teaching/teaching-rules.md、docs/mc-flow-handoff.md:7 指向的 docs/mc-flow-design.md（实际在 workspace/notes/mc-flow-design.md），在本分支文件树里都不存在。若它们属于部署态、不在 review 快照内，请在设计文档里显式标注为外部路径，否则"按需可读"这件事根本无法验证。建议给该文档加一节"审查基线"，行数/工具数/路径清单由脚本生成，别手抄。
+
+另外 persona/PREFIX.md 与 resources/app/build/cortico/bots/cormini/persona/PREFIX.md 是两份完全相同的模板副本，内容目前一致，但属于双份真相，建议明确哪份是源、并加同步校验。
+
+一句话总判断：这个仓库的结构基础（三段式、多数工具原子、账本回执）确实不差，但审计把两个问题都框成了"取舍现状"。实际上 (1) 是指针链断裂导致的规则四处抄写，(2) 是有上位定调却被下位实现架空；先定优先级、再收单一事实源，瘦身和废弃状态机才会一次到位。

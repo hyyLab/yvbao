@@ -1,0 +1,32 @@
+{
+  "name": "cortico-world-laoda-state-local",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "老大在场状态：两态权威状态、工具化读写、面板、审计与路由决策。本地插件，不会被市场更新覆盖。",
+  "license": "MIT",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "src",
+    "describe.json"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "cortico-world",
+    "cortico",
+    "coopanion",
+    "presence",
+    "local"
+  ],
+  "cortico": {
+    "kind": "world",
+    "api": 6,
+    "displayName": "老大状态",
+    "describe": "describe.json",
+    "webUiClient": "./src/webui.js"
+  }
+}

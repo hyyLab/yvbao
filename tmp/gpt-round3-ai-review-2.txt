@@ -1,0 +1,227 @@
+这份清单比上一版更接近可执行的施工单，尤其补上了 `mcflow`**&#x20;是实体副本、必须双份同步** 这一关键路径事实，也把 `PREFIX.md`、`persona.ts` 明确列为不改范围。
+
+我会重点检查三类问题：**文件路径是否覆盖完整、改动顺序是否会造成新旧系统冲突、以及每项改动是否有可验证的完成标准。** 先给一个总体判断：清单可以作为施工基线，但还不建议直接按 A→I 顺序开工；有几处需要先补充约束。
+
+## **一、我在分支源码里确认到的几个关键问题**
+
+我抽查了 `feat/design-review` 上的 OCR、project-flow、laoda-state、mcflow 和 `describe-export.ts`。有几处不是理论风险，而是当前源码已经能看见的实施陷阱。
+
+### **1. OCR 心跳：清单还需要明确“每跳必推”的适用范围**
+
+当前 `world.ts` 的纯心跳分支确实每跳推送 `[心跳]`，但有两个边界：
+
+- `captureText=false` 时走纯心跳分支，才会推 `[心跳]`。
+- `captureText=true` 时走 OCR 分支；如果 OCR 失败或 `allow=false`，当前代码会直接返回，不推心跳事件。
+
+所以，若你的硬要求是“每个定时观察周期都必须推一条心跳”，不能只删掉 `projectContext()` 就算完成，还要明确 `captureText` 模式下的失败、关闭和超时是否也必须推心跳。否则测试可能只覆盖默认纯心跳模式，漏掉其他配置。
+
+另外，当前 `HeartbeatScheduler.eventText()` 仍会生成 `→ --collect`、`→ --harvest` 等指令性内容；`#dispatchWatch()` 也会根据状态选择 `collect/harvest`。你要做的是把它改成事实事件，而不只是删掉字符串：事件可以报告哪个 taskId、观察到什么状态、何时观察、回复长度是多少，但不替主控选择下一步动作。
+
+**清单建议补充：** `heartbeat.js` 的状态解析协议、事件字段和 `world.ts` 的所有分支都纳入验收；特别检查 `captureText=true`、OCR 失败、OCR 禁用、listener 失败和 listener 无变化时的心跳行为。
+
+### **2. project-flow：关闭自动能力不等于只改配置**
+
+当前 `project-flow` 的 `#tick()` 不只是自动确认，它还会：
+
+- 读取 `laoda-state.json` 决定 AUTO/COLLAB；
+- 自动派单；
+- 自动查状态、收结果；
+- 调用 `JUDGES`；
+- 根据判定结果推进或回退步骤；
+- 自动执行本地测试；
+- 推送带下一步指令的阶段消息。
+
+因此，`#presenceMode()` 停止跨 World 读取只是第一步。还需要明确：默认关闭时，`project_tick` 是否仍能被模型手动调用？如果它仍可调用，就可能绕过“自动能力默认关闭”的配置。
+
+更重要的是，`engine.js` 里的 `JUDGES` 当前返回 `{ pass, evidence, failureReason }`，而 `world.js` 的推进逻辑依赖 `judge.pass`。如果你把 JUDGES 改成只返回证据，却不同时处理所有调用点，Fallback 会直接失去原来的推进判断依据，甚至出现状态无法完成更新的情况。
+
+这里需要先定清楚两种模式的边界：
+
+- **正常模式：** 主控读取事实和证据，自行决定是否推进。
+- **显式 Fallback：** 是否允许保留旧的自动判定、确认和推进逻辑？如果允许，必须有独立、明确的启用入口，并且回执标明使用了 Fallback。
+
+不能一边要求 JUDGES 不再判定，一边又期待旧 Fallback 原样工作。两者必须在设计上明确区分。
+
+### **3. mcflow：双份同步是实际风险，不应靠人工记忆维持**
+
+你已经确认 `mcflow` 在 `node_modules` 中是实体副本，这个事实非常重要。但“主目录 + node_modules 两处都要改”也会带来一个长期问题：**两份代码谁是权威源？**
+
+建议在清单中增加同步验收，而不只是要求改两处：
+
+- 主目录和实体副本的相关文件内容或哈希一致；
+- `package.json`、`src/world.js`、`src/definition.js`、`describe.json` 四者版本一致；
+- 重装依赖或重新部署后，修改不会被旧副本覆盖；
+- 运行时实际加载的路径确实是你同步后的那一份。
+
+还有一个小但值得先核实的数字问题：设计文档写 mcflow 是 12 个工具，但它自己的分类是“账本 7 + 环境 3 + 租约 2 + 面板 1”，合计其实是 **13**。当前 `world.js` 片段里也已经能看到 `mc_render_panel` 声明。因此，不要把“12→13”当成未经核实的改动目标；应以运行时 `tools()` 实际返回的名称清单为基准，逐个比对 `describe.json`。
+
+### **4. 声明单源：laoda-state 的改造要先核实 TOOL_DECLS 是否存在**
+
+当前 `laoda-state/src/definition.js` 是手写短 schema；而你计划改成 `describeTools(TOOL_DECLS)`。这个方向正确，但要先确认 `world.js` 是否已经导出完整的 `TOOL_DECLS`，以及 `definition.js` 是否能直接复用它。
+
+如果 `TOOL_DECLS` 不存在，或者它没有覆盖运行时所有工具的完整参数、description 和 tags，那么只改 `definition.js` 只是把一份不完整声明换了个来源，并没有实现真正的单源。
+
+同理，`describe-export.ts` 目前对 description 和 parameters 的漂移是 `WARNING`，升级成 `FAILURE` 的方向没问题；但它目前比较的是默认配置下生成的工具定义。若工具 schema 会随配置变化，默认配置检查并不能证明所有运行配置都没有漂移。建议把这一点列为已知检查边界，不要把它误认为全配置覆盖。
+
+## **二、这份文件清单还漏了几个必须核实的地方**
+
+### **5. laoda-state 的 TOOL_DECLS 当前没有导出**
+
+我查到 `laoda-state/src/world.js` 里确实有完整的 `TOOL_DECLS`，但它现在是：
+
+- `const TOOL_DECLS = [...]`
+- 没有 `export`
+- `definition.js` 自己又手写了一份短 schema
+
+所以你写的“definition.js 改为 `describeTools(TOOL_DECLS)`”还差一步：**需要把&#x20;**`world.js`**&#x20;的声明导出，或者把声明抽到一个双方共用的模块。** 否则 definition.js 无法直接复用运行时的那份完整声明。
+
+### **6. mcflow 的包注册信息与路径事实不一致**
+
+这是我认为当前最值得先停下来核实的一点。
+
+在分支的 `data/extensions/package.json` 和 `data/extensions/pnpm-lock.yaml` 中，我没有看到 `cortico-world-mcflow-local` 的依赖登记；但仓库里确实存在 mcflow 插件目录和 `describe.json`。
+
+这意味着你说的“node_modules 是实体副本”可能是部署环境的实际情况，但**仓库的包管理声明并没有体现这层关系**。需要确认它究竟是由主程序直接加载、由部署脚本复制，还是由其他安装流程放入 `node_modules`。
+
+如果不查清楚，改完两份文件仍可能发生：
+
+- 本地开发加载主目录，生产运行加载旧实体副本；
+- 重装依赖后实体副本被覆盖或消失；
+- `pnpm install` 后实际加载路径与预期不同。
+
+因此，mcflow 不能只列 `world.js`、`definition.js`、`describe.json` 双份同步；还应把**实际安装/复制机制及其配置入口**列为核查项。不要在没确认机制前，直接把它改成普通 `link:` 依赖。
+
+### **7. 新 dispatch World 的注册文件还要核对完整**
+
+你列出的新插件骨架基本齐全，但建议确认以下事项是否都在清单覆盖范围内：
+
+- 插件 `package.json` 的 `cortico.kind`、API 版本、入口和 `describe` 路径；
+- `src/index.js` 的默认导出；
+- `src/world.js` 的 World ID 与 `config.json` 中的 ID 完全一致；
+- 根 `package.json` 和 lockfile 的依赖登记；
+- `node_modules` Junction 的目标路径；
+- `config.json` 中的启用状态、配置项默认值及必要路径。
+
+尤其是 `dispatch_run` 和 `verify_test_run`：它们的权限等级不同。前者是外部派单，后者可能执行本机命令。即使暂时放在同一个 World，也应在工具实现和配置上分开约束，不能因为它们都属于“派活/验证”就共享无限制的命令执行能力。
+
+## **三、其余容易遗漏的实施风险**
+
+### **8. 数据迁移缺少独立迁移文件**
+
+F 部分列了：
+
+`projects.sqlite3 → mcflow.sqlite3`
+
+但目前没有列出迁移脚本。建议新增一个独立迁移文件，例如：
+
+` scripts/migrate-project-flow-to-mcflow.mjs`
+
+它至少需要负责：
+
+- 备份源数据库和目标数据库；
+- 核对项目、步骤、事件数量；
+- 映射项目状态、步骤状态、父子关系；
+- 保留原始时间戳、taskId、Agent 和证据；
+- 处理目标库中已存在的同 ID 记录；
+- 支持中断后重新执行或明确回滚；
+- 输出迁移前后对账报告。
+
+特别注意：迁移成功不等于切换完成。必须先验证数据，再切换写入权威；迁移完成的项目不能继续由 project-flow 写入。
+
+### **9.&#x20;**`project-flow`**&#x20;的 Fallback 还需要明确调用边界**
+
+建议在清单里增加一个验收点：默认关闭时，`project_tick` 被直接调用也不能执行自动推进。
+
+否则即使配置里关闭了自动能力，模型仍可能通过工具调用触发旧逻辑。
+
+另外，`project-flow` 的事件描述、事件正文、工具 description 是三个不同位置。你列出的文件大体覆盖了它们，但要确保以下旧指令全部消失：
+
+- `stagePushText()` 中的自动下一步建议；
+- `#deliverStagePush()` 中的 `notify_route` 指令；
+- `project_status` description 中的“心跳先调用”；
+- `project_tick` description 中的自动推进承诺；
+- `describe.json` 中对应的旧描述。
+
+只删事件正文里的指令，不足以完成整个 World 的语义降级。
+
+### **10. 安全清理不能只改一个 Markdown 文件**
+
+A 部分的方向正确，但要注意两个不同的工作目录：
+
+- `F:\pet\Coopanion\data\home\companion\workspace\notes\...` 是本地运行数据路径；
+- `F:\pet\coopanion-source-upload\` 是你提到的源码上传目录。
+
+需要先确认它们和 GitHub 上 `hyyLab/yvbao` 的实际关系。不要把本机运行文件的清理误认为已经清理了仓库历史。
+
+尤其是凭据轮换：如果明文数据库密码曾经进入公开 Git 历史，删除当前文件并不能使旧密码失效。应先轮换有效凭据，再清理历史和检查其他副本。
+
+### **11.&#x20;**`describe-export.ts`**&#x20;可能涉及构建产物**
+
+你列出的路径是：
+
+`resources/app/build/cortico/src/extensions/describe-export.ts`
+
+这里需要先确认它是否就是实际维护的框架源文件，还是由其他源码构建生成的副本。
+
+如果它是生成产物，只改这里可能在下次构建时被覆盖。建议先确认源码对应关系，再决定是否修改。这个问题也正是你标注“需确认是否动框架代码”的原因。
+
+### **12. Token 审计不能只数 Markdown 文件**
+
+H 部分的审计脚本很有价值，但统计口径要明确：
+
+- 常驻正文：实际注入的 CONSTITUTION、ORIENTATION、各 World ENV_PROMPT，以及模板变量展开后的内容；
+- Tools Schema：实际启用的 World 所暴露的全部工具，包括完整 description 和 parameters；
+- 不要把 `describe.json` 和运行时 schema 重复计算；
+- 不要把仅列出的笔记文件误认为已进入上下文；
+- 尽量使用实际模型对应的 tokenizer，而不是字符数或简单词数估算。
+
+否则审计结果可能看起来很精确，实际却没有反映真实上下文成本。
+
+## **四、我建议调整后的实施顺序**
+
+不需要推翻你的 A～H 分组，只需要增加几个前置核验阶段。
+
+| 顺序  | 工作                   | 开始前必须确认                                 |
+| --- | -------------------- | --------------------------------------- |
+| 0   | 安全清理                 | 凭据已轮换；确认实际 Git 仓库和历史范围                  |
+| 0.5 | 路径与加载核验              | Junction、实体副本、实际运行时加载路径全部确认             |
+| 1   | 新建 dispatch/验证 World | 明确工具权限、幂等、并发和故障恢复                       |
+| 2   | 声明单源                 | laoda-state 导出 TOOL_DECLS；mcflow 注册机制查清 |
+| 3   | 断跨 World 耦合          | OCR 每跳心跳保证；project-flow Fallback 有明确开关  |
+| 4   | 提示词归位                | 新路由表先落地，再删旧提示词内容                        |
+| 5   | 数据迁移演练               | 先备份、试迁移、对账，再正式切换写入权威                    |
+| 6   | 手册改向与旧系统冻结           | 确认没有旧项目继续写入 project-flow                |
+| 7   | 回执诚实收尾               | Telegram、Voice、Panel、notify_route       |
+| 8   | 审计基线                 | Token、悬空路径、权威序、声明漂移全部可复算                |
+
+其中，声明单源放在断耦合之前也可以，但必须满足：新插件的工具声明和描述已经有确定的生成机制，避免后续新增 World 时继续产生漂移。
+
+## **五、建议补入清单的文件**
+
+需要补充
+
+| 文件或路径                                                          | 原因                                  |
+| -------------------------------------------------------------- | ----------------------------------- |
+| `data/extensions/cortico-world-laoda-state-local/src/world.js` | 导出或抽离 TOOL_DECLS，供 definition.js 复用 |
+| `scripts/migrate-project-flow-to-mcflow.mjs`                   | 独立迁移和对账                             |
+| mcflow 实际安装/复制脚本或配置                                            | 查清实体副本如何生成、如何更新                     |
+| dispatch World 的权限配置或配置 schema                                 | 区分派单权限与本机测试执行权限                     |
+| `project-flow` 的默认配置与工具调用门控位置                                  | 防止关闭自动能力后仍能手动触发旧自动流程                |
+| Token 审计脚本的测试样本或基线文件                                           | 保证统计结果可以复算、比较                       |
+
+另外，`data/extensions/package.json` 和 `pnpm-lock.yaml` 中目前没有 mcflow 依赖登记，这一点必须先解释清楚。它可能是部署机制造成的有意设计，也可能是包注册遗漏；不能在未核实前直接改成 Junction 或 `link:`。
+
+## **六、最终裁决**
+
+总体方向认可
+
+这份清单可以作为下一阶段的实施基线，但我建议在正式开工前，先解决以下四个阻塞问题：
+
+1. **mcflow 的实际加载与实体副本同步机制**：确认谁是唯一源，谁负责部署。
+2. **project-flow Fallback 的语义**：明确默认关闭后，旧自动能力是否还能被显式调用，以及是否保留旧判定逻辑。
+3. **OCR 每跳必推的完整边界**：不能只保证纯心跳模式，必须覆盖配置变化和失败分支。
+4. **迁移脚本与写入权切换**：不能只列数据库迁移动作，必须有可重复的迁移、对账和冻结过程。
+
+其余部分基本没有方向性问题。
+
+**我最想提醒你的一点：不要把“代码改完”“插件启用”“数据迁移成功”当成同一件事。** 这三件事必须分别验收。尤其是 mcflow 和 project-flow 的交接，只有确认新账本成为唯一写入权威，旧系统不再偷偷推进，才算真正完成架构迁移。

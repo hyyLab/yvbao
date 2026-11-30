@@ -1,0 +1,145 @@
+﻿已按 forgoogle@0c1fe24 复核：docs/important 全文、用户点名的 5 家意见，另外发现 docs/yuanbao 是我上一轮回复的存档、docs/google 是第 7 份（API/raw 可见但不在 main 的 git 树里，且它自述未读源码）。代码基线也核过：forgoogle 与上一轮 yvbao@395bc65 除 docs/ 外869 个文件完全一致，design/工具设计原则与当前客观情况.md 逐字相同。所以这轮变的不是代码，是准绳。
+
+准绳先立：5 家的依据都是二手的
+
+docs/important 是老大原文，design/工具设计原则与当前客观情况.md 是它的"三轮输入合并 + 现状审计"。我逐条比对后确认：后者是有损压缩，丢了四组硬约束——
+
+important 原文 设计原则文档 后果
+
+:19 Cortico 不是面向工程/编码任务的 Agent Harness 完全没写 5 家集体把它当"把主控修顺"的战术题，没人质疑用法本身
+
+:37 World 与 Persona 不能调用彼此的程序接口，仅能通过事件投递和工具描述沟通 只写"World 是外部环境唯一边界" 跨 World 直读私有文件被当成"设计张力"，没被当成架构违规
+
+:47 例外要在发生之前显式声明，并在发生时告知模型 只写"例外要显式声明" 大家只盯"有没有隐藏"，没人区分"声明+告知"已满足的合规例外
+
+:55 除硬安全边界/权限/不可逆副作用外，尽量用语义约束代替机械阻拦 只写"约束尽量用语义而非机械阻拦" 对 mc_env_verify 的自动回滚定性集体跑偏
+
+外加 important :72-77 的"从 0 开始设计一个扩展"四步（环境有什么 → 环境怎么变=事件 → 我能做什么=工具 → 环境描述=提示词），设计原则文档也没收。
+
+本轮准绳序：docs/important ＞ design/…md（二手且 :121/:122/:143/:90 有事实错误）＞ 5 家意见 ＞ 代码现状。sage 自述没进仓库、google 自述没读源码，两者的代码级结论只能作参考；下面凡写"代码如此"都是我对着 forgoogle 文件核过的。
+
+我把 important 折成 8 条可判据：①三段式 + 事件/工具定义分开 ②工具用法进 description、让模型自己判断用哪个 ③环境提示词只答"你是谁/这是哪儿/怎么行动" ④回执给足客观事实、不越界做判断 ⑤四层不互调程序接口 ⑥例外先声明+后告知、Fallback 显式化 ⑦默认不行为、语义约束优先 ⑧单一职责 + 同情境参数/异情境拆工具。
+
+一、5 家（+2 份存档）对比
+
+意见 命中 important 的地方 相对 important 的偏差 我的裁定
+
+gpt1 四层信息结构、"迁移先于删除"、ENV_PROMPT 只答三问、不动 PREFIX 装配 把 project_tick 定成 P1「描述写清楚」；INDEX.md+触发必读表排 P2（机械强迫读取）；把跨场景原则回填 CONSTITUTION 结构对、层级判错。不动装配是对的，但理由应是"Persona 可复用"，不是"CONSTITUTION 已够用"
+
+gpt2 工具粒度/声明卫生最扎实；Telegram 四发送保留、mc_list 并入 mc_read、voice 不拆，都合 ⑧ project_tick 六拆（造第三套抽象）；"definition.js 唯一源"在 laoda 上是反例；"mc_* 回执基本合格"漏查了 #envVerify 粒度结论可采，六拆不采。有趣的是它判 mc_* 合格歪打正着（见 §3）
+
+sage 指出 GPT-A 治"看到什么"、GPT-B 治"工具是什么"；自动确认留作显式/可关/标注的 Fallback 贴 ⑥ 400 行硬上限是工程约定不是准绳（漏算每轮必带的 Tools Schema）；"P0-1 声明卫生必须最先"夸大了保护范围；依据全是二手 三个 P0 并行成立，Fallback 方向对但缺"事先声明"；其余按证据重排
+
+gork TOOL_DECLS（tools()）才是运行时源；抓出 OCR 心跳直读 projects.sqlite3；不拆六工具；拆 ToNextMe.md 三份；ToNextMe.md 不进前缀 workspace/KERNEL.md + 改 persona/PREFIX.md 开槽——把单个实例 SOP 焊进可复用 Persona 层，违反 important :29；"foldedLines 不是主因"说轻了 内容（15 行触发卡）全对，落点错；改走 CONSTITUTION 即可，不动框架
+
+glm check:extension 机制已存在只需跑；Token 预算要含 Tools Schema；dispatch_task.py 工具化排进日程；证据函数只回事实 "事件正文是第五层·即时协议层"，制度化保留 → --collect——直接违反 ①②⑤；改 persona.ts 给 notes/ 特判折叠豁免；把证据函数塞进 mcflow（违反 ⑧ 异情境） 执行层最实用，架构层错得最多；事件层、Persona 层两处必须驳回
+
+docs/yuanbao（我上轮） 指针链断裂、#nextNode 覆盖拆解、JUDGES 恒 pass、mc_env_verify、悬空路径、双 PREFIX 副本 把 laoda-on-dispatch 当最高定调（本轮准绳应是 important）；"假 World 结构绕过"；"foldedLines 折到看不见"；"mc_env_verify 越权"；"立即废弃 project-flow"；漏了 OCR 心跳 本轮自我修正 4 处，见 §4
+
+docs/google（第 7 份，非用户点名、不在 HEAD 树） 全场唯一抓到 Cortico 不是 Coding Agent；反对改 PREFIX / 改 persona.ts 特判；反对事件通道塞指令；指出 Bot 装配层缺席 未读源码、代码细节全采信他人；用"根本错配"几乎否定全部战术修复 三个架构判断我独立对着 important + 代码验证后采纳；战术整改照给
+
+二、我的独立意见（按 important 判据分组）
+
+1. 根本判断：用法与框架审美错配，但不是停工令
+
+important :16-19 写明 Cortico 是事件流人格 Bot Harness、不是"问答 Bot / 预设人格方案 / 编码任务 Agent Harness"。当前把 workspace/notes/* 六份 SOP、dispatch_task.py 定时轮询、项目状态机、代码验收链全压在人格 Bot 上，必然产生无止境的"手册 → 抄进前缀 → 手册再修订"代偿。这是 docs/google 独家抓到、我确认成立的一条：长期方向应把工程编排复杂度封到独立的外部 World/服务边界之后，让主控只面对高语义、极简的环境接口。
+
+但以 important :43-55 为准绳，其余条目（三段式、回执、粒度、认知论）在当前用法下仍完全适用且能立刻降复杂度。google 用这条否定所有战术修复，我不跟：本轮给战术整改，把错配登记为长期架构债（design/架构边界.md），不混进 P0。
+
+2. 三段式：三处"工具用法"放错了地方，一处执行通道根本没定义
+
+按 ①②③，同一条违规在四个地方重复：
+
+• workspace/worlds/think-chinese/ENV_PROMPT.md 83 行（设计文档写 44 行，错）：路由表 :39-52、屏幕坐标 :54-56、状态机细节 :23-33、红线 :78-83 全是工具用法/策略。
+
+• data/extensions/cortico-world-telegram-bot-local/src/ENV_PROMPT.md:5-11 逐条教 telegram_send/photo/file/voice/status/schedule_*。
+
+• workspace/CONSTITUTION.md:23 把 voice_say + pet_say 的用法写进人格文件——这条 5 家里只有 gork/google 点到，我上轮也漏了。
+
+• dispatch_task.py 全系统最高频的执行通道没有任何工具定义：我核过 git 树里既无 dispatch_task.py 也无 workspace/tools/ 任何文件。没有 schema、没有 description、没有回执契约，--harvest 忽略 task_id 这类语义只能靠踩坑笔记传承。这才是规则溢回 ENV_PROMPT 的物理根因——不是"作者爱抄"，是那张表无处可去。
+
+并且按 ①，事件正文必须纯净。 glm 的"第五层·即时协议层"要驳回，三条理由全部来自 important 原文：事件里写 → --collect <task_id>（data/extensions/cortico-world-ocr-local/src/heartbeat.js:204）是把工具用法塞进环境输入（违反 ①）；它替模型判定了"该调哪个工具"（违反 ②"让他自己来判断"）；OCR World 硬编码了派活 CLI 的参数（违反 ⑤）。而 :196-208 这句也不是"可验证事实"（违反 ④）。
+
+但 glm 的合理内核——事件是唯一"按需且必达"的通道——要保住。正解是：事件正文只给客观字段（taskId / rawStatus / changedAt / replyLen），由工具 description 声明适用情境（"收到 status=REVIEW 的任务事件时适用"）。必达性来自事件到达，判断来自模型，两者不冲突。
+
+3. 最小先验干预：这里我要反转两个判断（含我自己上轮）
+
+important :47 原文是"例外发生之前显式声明，并在例外情况发生时告知模型"；:45 允许"妥协机制作为 Fallback"。据此：
+
+① project-flow 的 away 自动确认 = 隐藏例外，判违反。 data/extensions/cortico-world-project-flow-local/src/world.js:353-381 直接读另一个 World 的 laoda-state.json、把 away 映射成 AUTO 并在 tick 内 #confirmStep(...,'auto')——既是 ⑤ 的程序接口直读，也是没事先声明的例外（description 只写"reads laoda_state internally: away=auto advance"，但那是工具描述而非环境层的例外声明，且 engine.js:73-79 judgeReview 恒 pass:true 是 ④ 的启发式推论）。它同时违反 ⑤④⑥⑦ 四条，不需要借 laoda-on-dispatch.md 定调就能判死刑——这是我上轮论证方式的升级：结论一样，但理由从"某晚的定调"换成 Cortico 架构的必然推论。
+
+不过 sage 的 Fallback 方向比"物理删除"更贴 important：按 :45，不必删代码，而应降级为默认关闭、在工具 description 与事件定义里事先声明、回执标注 auto-confirm、主控可显式开启的 Fallback。再叠加需求侧 notes/laoda-on-dispatch.md:44 已明确说这是伪需求 → 默认关、手册里可开。gork/google 主张"彻底删"是拿需求定调压架构准绳；我上轮"直接废掉"同样过激，本轮修正。
+
+② mc_env_verify 自动回滚 = 合规范例，5 家（含我上轮）集体误判。 我核过：
+
+• data/extensions/cortico-world-mcflow-local/src/world.js:160 与 describe.json 的 description 明写 "…or restore the backup and record abandonment on failure" → 例外已事先声明；
+
+• world.js:609-615 失败回执带 restore: restored + main-controller-manual.md:54 明写"失败会自动恢复" → 发生时已告知模型；
+
+• 回滚覆盖部署文件属 :55 列举的"不可逆副作用"，恰是 important 允许机械护栏的那一类。
+
+所以 gpt2 判 mc_* 回执"基本合格"结论是对的（虽然它没查到这段代码，算蒙对）；gork/glm/google/我上轮一致要求"停止自动回滚、另立 mc_env_restore"是过度整改。若仍嫌误报时破坏性大，符合 ⑧ 的做法是给 mc_env_verify 加一个 auto_restore: false 参数（同情境用参数），而不是新增工具、更不是挂"违反原则"。建议把它留作正面范例，反衬 project-flow 那个没声明的例外。
+
+4. 诚实认知论 + 默认不行为：删"判定"和"节奏"，不必废心跳
+
+• engine.js:50-116 的 JUDGES 返回 pass、:136-146 生成 ✅ 完成 / ❌ 未过、world.js:165 回执给 next: '主空调 project_decompose…'、world.js:292 事件正文写死 请调 notify_route({sensitivity:'normal'})（还替主控判了敏感度）——全部违反 ④⑦。→ 判定改只回证据（gitDiff / fileRefs / exitCode / replyLen / verdictText），事件只留客观字段。
+
+• "每跳必调"才是违反 ⑦ 的那一半，不是心跳本身。 mcflow-local/src/world.js:68,256、project-flow-local/src/world.js:65,99 的 Call first on every heartbeat、describe.json:86 的节奏要求，是机械强迫认知/行为。ORIENTATION.md:15 已写 "Silence is a normal action"——所以心跳事件到达不违反 important，违反的是事件祈使句 + description 里的日程。删这两处即可，不必像 google 那样主张废掉定时轮询。
+
+• 回执诚实按 ④ 一条统管三个方向：telegram-bot-local/src/world.js 发送只回短文本、丢 message_id（信息不足）；mcflow-local/src/world.js:730 mc_render_panel 回执带整份 HTML（超载荷）；project-flow 的 ✅/❌ 与 next（越界判断）。三者是同一条准绳的三种破法，别分散列。
+
+5. 四层不互调：OCR 心跳比 project-flow 更严重，我上轮漏了
+
+data/extensions/cortico-world-ocr-local/src/heartbeat.js:38-58 的 projectContext() 直接以 readOnly 打开 project-flow/projects.sqlite3（:41-43），并在事件正文写 ⚠️ 先调 project_status 读当前状态；读不到先补读，不要凭空推进（:56-57），LIMIT 1 还让多项目静默不可见。这是输出侧的跨 World 越界：一个 World 往事件流里写另一个 World 的协议，比 project-flow 读 laoda 私有文件更贴模型视野。gork/glm 抓到了，docs/yuanbao（我上轮）8 条违反里没有它——认领。按 ⑤ 判：OCR 不得读别人的库，项目上下文要么由主控 mc_read 自取，要么由事件只投客观快照。这也决定了废弃顺序（见 §三）。
+
+6. 工具粒度：不六拆，mcflow 已是落点
+
+project_tick（world.js:326-343,371-504 无参数、遍历所有项目、内聚 9 类动作）是 important :61-62 举的 find→walk→gather→eat 大工具原型，判违反 ⑧。但 gpt2/sage 的六拆不采：旁边 mcflow 已有 mc_create/mc_steps/mc_read/mc_update/mc_step/mc_event + 租约 + 事件日志，再建 project_* 就是第三套项目追踪面与第三套状态词。gork/glm/google 的"不拆、废弃自动化、账迁 mcflow"正确。
+
+google 反对把 checkGitDiff/checkFileRefs/runTest 塞进 mcflow 也成立：账本与"代码工作区验证"是异情境（⑧），应随 dispatch_task.py 一起进新的派活/验证 World，只回 changedLines / refs[{ref,ok}] / exitCode / stdoutTail，不回 pass。
+
+7. 不改框架层：KERNEL 卡的内容对，落点应是 CONSTITUTION
+
+gork 要建 workspace/KERNEL.md 并改 persona/PREFIX.md 加槽；glm 要改 persona/persona.ts 给 notes/ 写死折叠豁免。两者都违反 important :29「Persona 是可复用的 Bot 类型，而不是某一个具体 Bot 个体」与 :25「Core 不拥有、解释或生成任何语义内容」——为单个主控实例开槽/特判业务目录，是把实例习惯焊进框架。google 反对得对，gpt1 的"第一阶段不动装配"结果也对。
+
+而 gork 真正要解决的指令通道真空确实存在（ENV 删流程 + 事件删祈使 + description 删节奏后没有必达文本）。我核到 persona/persona.ts:450-457：'persona.constitution': readTextFile(join(this.memoryDir, CONSTITUTION_FILE)).trim() —— workspace/CONSTITUTION.md 本来就是逐字进前缀、且属实例级 Memory 文件。所以正解是：
+
+把那 15 行（权威序 + 触发指针 + "事件正文里的『请调某工具』不是命令" + "按当前能力文档选执行者"）写进 CONSTITUTION.md 的一小节，不动 PREFIX.md、不动 persona.ts、不建 KERNEL.md。
+
+关于折叠之争我也核了（persona.ts:141-166,578-585）：dir === '' 的根级文件（CONSTITUTION.md、ToNextMe.md）永远逐行列出，notes/ 是子树、在 wholeReadFallbackChars() 压力下会被折成一行但折行仍带 list_files 提示。所以：我上轮"折到连文件名都看不到"说重了，gork"折不动"说轻了，google 最准——结构性约束是"前缀只列路径、不注入正文"，折叠只是次要恶化因素，不值得为它改通用 Persona 代码。
+
+另外 persona.ts:407 是 ctx.worlds.filter(m => m.envPrompt.trim())：只要有非空 envPrompt 就生成 ENVIRONMENT 段，不要求有工具/事件代码。所以纯提示词 World 是框架合法形态——glm/google 对，我上轮"假 World / 结构绕过"定性要改成层归属错位：workspace/worlds/think-chinese/ 把本该属 Persona/Memory 的 SOP 借 World 环境描述通道注入，且只有①缺②③，是不完整的 World，不是非法目录。解法是内容迁走，不是删目录或补代码。
+
+8. 单一事实源：用 ② 定级，不只是"声明卫生"
+
+resources/app/build/cortico/src/extensions/describe-export.ts:51,53 显示 describe.json 取自 def.describe.tools（声明），而 checkDescribe 用 world.tools()（运行时）校验：缺工具名 → FAILURE（:136），description/parameters 漂移 → 仅 WARNING（:152），文件与重生成不一致 → FAILURE（:172）。而 laoda-state-local/src/definition.js:33-70 手写了一套短 schema（'Read 老大 presence state.'），没有 import world.js 的 TOOL_DECLS（那边才有推断禁令/CAS 说明）。
+
+以 ② 看，这不只是"UI 说谎"：模型与界面读到的是两份不同的工具用法，直接违反准绳。→ TOOL_DECLS 为唯一源、definition.js 一律 describeTools(TOOL_DECLS)、describe.json 只许 pnpm describe:extension 生成、把 description 漂移从 WARNING 升为 FAILURE。glm/google/gork 的口径一致且比 gpt2/sage 更准。
+
+Bot 装配层（important :39-41 第五层）全场缺席：laoda/mcflow/project-flow 的 defaults 都是 enabled:false，生产启用列表不在仓库内；persona/PREFIX.md 与 resources/app/build/cortico/bots/cormini/persona/PREFIX.md 是两份相同副本（persona.ts:446 表明模板住 CORE_DIR）。任何改动前先确认真正生效的那份，否则改在未挂载的死分支上。google 独家点出，我确认成立。
+
+三、行动清单（按 important "从 0 设计四步"排工序，不是按 P0/P1 打补丁）
+
+# 动作 文件路径 准绳
+
+0 确认生产装配：启用哪些 World、哪份 PREFIX 生效；登记架构债（Cortico ≠ Coding Agent） resources/app/build/cortico/bots/cormini/persona/PREFIX.md、persona/PREFIX.md、新建 design/架构边界.md :19、:39-41
+
+1 先定事件与工具契约：新建派活/验证 World，把 dispatch_task.py 工具化（dispatch/status/collect/harvest 四原子工具 + verify_git_diff/verify_file_refs/verify_test_run 只读回执，不返回 pass）；路由矩阵迁 notes/agent-routing.md 新建 data/extensions/cortico-world-dispatch-local/、workspace/notes/agent-routing.md、workspace/notes/panel-dispatch-quickstart.md ①②⑧、四步②③
+
+2 断跨 World 耦合：OCR 心跳停读 projects.sqlite3、删 [项目心跳]/[心跳调度] 的祈使句，只留客观字段；project-flow 去 #presenceMode 自动确认（降级为默认关、显式声明、回执标注的 Fallback）、JUDGES 改证据回执、阶段推送删 ✅/❌ 与 notify_route 预决策 data/extensions/cortico-world-ocr-local/src/heartbeat.js、.../project-flow-local/src/world.js、src/engine.js、src/definition.js ④⑤⑥⑦
+
+3 声明单源：laoda 的 definition.js 改 import TOOL_DECLS；跑 pnpm describe:extension 补 mc_render_panel（12→13）；description 漂移升 FAILURE .../laoda-state-local/src/definition.js、.../mcflow-local/describe.json、resources/app/build/cortico/src/extensions/describe-export.ts ②
+
+4 最后才写环境描述（四步④）：think-chinese 83→~15 行；telegram ENV_PROMPT 删 :5-11；CONSTITUTION.md 删 :23 的工具用法、增 ≤10 行跨场景铁律 + 唯一权威序 + 触发指针；拆 ToNextMe.md（规矩/事故/路径口令三份） workspace/worlds/think-chinese/ENV_PROMPT.md、.../telegram-bot-local/src/ENV_PROMPT.md、workspace/CONSTITUTION.md、workspace/ToNextMe.md ③⑦、四步④
+
+5 手册改指向 mcflow、废止"以状态机为准"；在途 sqlite 映射迁完再挂 DEPRECATED.md（不六拆） workspace/notes/dispatch-workflow.md:30、heartbeat-manual.md:64-74,90、main-controller-manual.md:67-147、panel-dispatch-quickstart.md、ToNextMe.md:35-38、新建 .../project-flow-local/DEPRECATED.md ⑥⑧
+
+6 回执收尾：telegram 保留 message_id/chat_id/job_id；mc_render_panel 去整份 HTML；删 description 里"每跳必调"；处置 notify_route 未生效的 priority；mc_list 并入 mc_read；mc_env_verify 保持现状（若要更保守，加 auto_restore 参数，不新增工具） .../telegram-bot-local/src/world.js、.../mcflow-local/src/world.js、.../laoda-state-local/src/world.js ④⑧
+
+7 建可复算基线 + 单一权威声明：docs/important 原则 ＞ laoda-on-dispatch.md 需求定调 ＞ 设计原则 ＞ 手册 ＞ 代码现状；"以 X 为准"全仓只此一处；修设计文档 :90/:121/:122/:143 数字与悬空路径；巡检脚本统计常驻正文 + 已启用 Tools Schema 的 Token 新建 design/决策优先级.md、design/工具设计原则与当前客观情况.md、新建 scripts/audit.mjs 准绳序
+
+硬顺序：0 → 1（先给路由表一个新家，否则 ENV 瘦身会造成真空）→ 2（先断 OCR 耦合再关 project-flow，否则心跳静默失忆）→ 3 → 4（迁移→验证入口可达→再删旧文）→ 5（数据迁完才标废弃）→ 6/7。
+
+四、一句话
+
+5 家都在修"主控怎么看懂这套 SOP"，只有 docs/important 在问"这套 SOP 凭什么住在 World 的环境描述里、凭什么让 World 互读数据库、凭什么由基础设施替模型下判"——以它为准绳，本轮最该做的不是再瘦一次提示词，而是先补齐唯一没有声明的执行通道（dispatch_task.py）与纯净的事件契约，把规则放回工具 description、把权威序放进唯一逐字进前缀的 CONSTITUTION.md，然后按"环境→事件→工具→环境描述"的顺序收尾；同时我修正上轮四处判断：纯提示词 World 是合法形态、foldedLines 不是主因、mc_env_verify 的自动回滚恰恰是 important 认可的"先声明后告知"范例、away 自动确认应降级为显式 Fallback 而非物理删除。

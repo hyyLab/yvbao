@@ -96,7 +96,7 @@ export const TOOL_DECLS = [
   {
     name: 'project_tick',
     tags: ['write'],
-    description: 'Advance all running projects by one heartbeat tick. Called by the controller after an ocr.heartbeat wake-up. Reads laoda_state internally: away=auto advance, present=wait for confirm.',
+    description: 'Fallback only. Explicitly called by the controller — NOT on heartbeat, NOT by any timer or event listener. When project_flow_fallback.enabled is false returns fallback_disabled and does nothing. Only when explicitly enabled runs the legacy auto judgment/advance; receipt marks executionMode:"fallback".',
     parameters: {
       type: 'object',
       properties: {},
@@ -111,7 +111,7 @@ const TOOL_SUMMARIES = {
   project_status: { zh: '查项目/步骤/判定证据；心跳醒来先读它。', en: 'Read project state; call first on heartbeat.' },
   project_confirm: { zh: '协作模式确认当前步骤并推进。', en: 'Confirm current step in collaborative mode.' },
   project_cancel: { zh: '取消项目。', en: 'Cancel a project.' },
-  project_tick: { zh: '心跳唤醒后推进一步（自动读 laoda_state 决定模式）。', en: 'Heartbeat-driven single tick.' },
+  project_tick: { zh: 'Fallback：仅主控显式调用（非心跳/定时器触发）；默认关闭返回 fallback_disabled。', en: 'Fallback: explicit controller call only; disabled by default.' },
 };
 
 function j(v) { return JSON.stringify(v, null, 2); }
@@ -225,12 +225,19 @@ export class ProjectFlowWorld {
   }
 
   #confirm(a) {
+    // 与 #tick 同一硬开关：Fallback 关闭时不允许改项目状态。
+    if (this.cfg?.fallbackEnabled !== true) {
+      return { text: j({
+        ok: false, reason: 'fallback_disabled', executionMode: 'disabled',
+        hint: 'project_confirm 属于旧 Fallback；默认关闭。如需旧行为，开启 worlds.project-flow.fallbackEnabled。',
+      }), failed: true };
+    }
     const p = this.db.getProject(a.project_id);
     if (!p) return fail('项目不存在');
     if (p.status !== PROJECT.WAITING_CONFIRM) return fail(`项目不在 WAITING_CONFIRM（当前 ${p.status}）`);
     const result = this.#confirmStep(p, this.#resolveConfirmStep(p), 'manual');
     if (!result.ok) return fail(result.reason);
-    return { text: j(result) };
+    return { text: j({ ...result, executionMode: 'fallback' }) };
   }
 
   #cancel(a) {

@@ -50,7 +50,11 @@ export class Scheduler {
         if (entry) entry.outcome = { status: 'failed', at: new Date().toISOString(), error: message };
         this.#log?.warn?.('telegram-bot: 定时任务失败', { error: message });
       } finally {
-        this.#timers.delete(id);
+        // 结果保留 1 小时，供 telegram_schedule_list / outcome 查询；
+        // 用 unref 避免阻止进程退出，到点后从表中移除。
+        const cleanup = setTimeout(() => this.#timers.delete(id), 60 * 60 * 1000);
+        cleanup.unref?.();
+        if (entry) entry.cleanup = cleanup;
       }
     }, delay);
     this.#timers.set(id, { timer, atMs, outcome: null });
@@ -61,6 +65,7 @@ export class Scheduler {
     const entry = this.#timers.get(String(id ?? ''));
     if (!entry) return false;
     clearTimeout(entry.timer);
+    if (entry.cleanup) clearTimeout(entry.cleanup);
     this.#timers.delete(String(id));
     return true;
   }
@@ -77,7 +82,10 @@ export class Scheduler {
   }
 
   clear() {
-    for (const entry of this.#timers.values()) clearTimeout(entry.timer);
+    for (const entry of this.#timers.values()) {
+      clearTimeout(entry.timer);
+      if (entry.cleanup) clearTimeout(entry.cleanup);
+    }
     this.#timers.clear();
   }
 

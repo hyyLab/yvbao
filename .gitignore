@@ -1,0 +1,3 @@
+# workspace 版本管理:忽略原子写临时文件
+*.tmp-*
+blobs/

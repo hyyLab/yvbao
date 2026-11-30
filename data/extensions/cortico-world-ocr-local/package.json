@@ -1,0 +1,36 @@
+{
+  "name": "cortico-world-ocr-local",
+  "version": "0.1.1",
+  "description": "用 Windows 自带 OCR 读屏幕文字,不调视觉模型,省 token。(本地插件,不会被市场更新覆盖)",
+  "license": "MIT",
+  "type": "module",
+  "main": "./src/index.ts",
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "cortico-world",
+    "ocr",
+    "screen",
+    "windows",
+    "local"
+  ],
+  "files": [
+    "src",
+    "dist",
+    "describe.json"
+  ],
+  "cortico": {
+    "kind": "world",
+    "api": 6,
+    "displayName": "屏幕 OCR（本地）",
+    "tags": [
+      "utility",
+      "vision",
+      "local"
+    ],
+    "describe": "describe.json",
+    "webUiClient": "./dist/webui.js",
+    "webUiStyle": "./dist/webui.css"
+  }
+}

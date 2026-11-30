@@ -1,0 +1,161 @@
+﻿f4b844bc|fix(bots/cormini): 深树折成一行计数,交接压不回软阈值时停止接连交接
+e42d4e44|build(package.json): 版本 0.2.9
+81304907|fix(extensions): 下载量按截至 UTC 昨天的日期区间查询,取不到就缺席
+55223d6d|fix(webui): 扩展页月下载量未知时排在最后,不过最低下载量筛选
+7366d456|fix(worlds/qq): 语音转写回失败或空文本时退避重取,满 30s 为止
+78e7deb0|feat(worlds/websearch): Brave 与 DeepSeek 的服务地址可配置
+e7e8b093|fix(worlds/minecraft): explosion 诊断按三种包结构读,1.21.2+ 不再抛错
+b2afc43a|fix(worlds/minecraft): 协议表修正按版本装,1.21.2 起保留 potion customName
+255e744a|fix(bots/cormini): 工作区 git 调用关掉 core.fsmonitor
+4be2b696|docs(bots/cormini): outputTap 说明去掉「没有接收器就不走流式」
+1388292f|fix(providers): 回放形态探测也走流式，诊断对照请求保持非流式
+2c04327e|fix(core): 主循环的模型请求一律流式，不再取决于 outputTap
+b74da68c|fix(providers): use streaming requests for connection probes
+c28f9517|docs(worlds/qq): SnowLuma 登录后再注入,QQ 重启后要重新加载
+ee6fb3e0|feat(world): 启动期 start() 抛错报一次 start-failed 生命周期事件
+a14e061d|fix(core): 启动期单个 World 的 start() 抛错只隔离该 World
+cd41f485|build(package.json): 版本 0.2.8
+330af8b0|feat(webui): 配置声明加 x-warning,降低安全性的项标题用警示色
+4fbd10b2|fix(providers/transport): 上游错误说明不截断
+91a70542|fix(providers/transport): 上游拒绝时错误消息带上游说明，流内 error 事件不重试
+0ab91bae|fix(webui): 配置页保存后重取取值，显示服务端随保存改的同页配置
+45be31d8|feat(webui): 用量页简体中文默认 CNY,汇率只读显示并写出处
+2eff2039|feat(core)!: 用量报告改用实时汇率，去掉手填汇率 usage.rates
+fa57ab19|fix(providers/transport): SSE 解码不再设行与事件上限
+1d8a8b58|fix(extensions): 扩展清单按 readTextFile 读，带 BOM 的 package.json 不再让 Core 起不来
+2c13db3e|build(publish-worlds.ts): --version 覆盖包版本，websearch 描述带上 DeepSeek
+1987a9d6|docs: websearch 支持 DeepSeek 搜索与 DEEPSEEK_SEARCH_API_KEY
+8627780d|feat(worlds/websearch): 可切到 DeepSeek 搜索，新增快速配置页签填密钥
+cb9ddbd6|build(package.json): 版本 0.2.7
+ebf95b4e|refactor(bots/cormini): 文件工具收窄回标准形状,成批整理交给模型组合
+a83e2a9c|fix(worlds/qq): 接入面板触发的重启失败时写日志
+b633466c|fix(core): unmountWorld 在实例已被移出时不再删掉表尾的 World
+1204ec80|fix(world): 同一 World 的激活、停用、重启、对账排队执行
+faf9cb52|docs(bots/cortiv): README 的 read_file 一条跟上按上下文预算推算的 fallback
+6a16f5da|refactor(bots/cormini): 整份读取的上限改成按上下文预算推算的 fallback
+c8b0c07f|feat(bots/cortiv): move_file 成功后同样提交工作区
+a8bfc293|feat(bots/cormini): 文件工具能成批移动删除、按行搬运,读取设上限、清单带日期
+e3b214ef|refactor(bots/cormini): 工作区面板删掉藏起来后不再生效的写入和过时注释，统一撤销重做文案
+a8e69d69|fix(bots/cormini): 版本历史路径过滤改回回车才查，条数写成最近 N 条
+982eb2d1|fix(bots/cormini): 版本历史顶上直接是「最近提交」，去掉「介质状态」标题与说明
+1ddea31a|fix(bots/cormini): 版本历史搜索改走 ctx.timeout，拖高被取消时也停下并记住高度
+380f0e5a|fix(cormini): 目录树长名字截成省略号并可悬停看全路径，文件头先缩目录、保住文件名
+5a7b460d|fix(cormini): 工作区里的编辑器和输入框聚焦时不再外发光
+3b8e044e|fix(cormini): 查找框一行高、聚焦无外圈，查找键再按即关闭；拖整块底边改工作区高度
+8267ad25|feat(cormini): 编辑区固定高度可拖高，文件头改图标并加撤销恢复，查找改浮框；版本历史只留最近提交
+37621311|feat(cormini): 工作区做成一整块可收起侧栏，版本历史改为事实行、边输入边搜和翻页
+0c1ee486|fix(bots/cormini): 工作区单栏断点降到 700px，设置窗口默认宽度下保持两栏
+c8302558|feat(bots/cormini): 工作区面板按两栏重排，编辑区长行折行
+e47fa56b|refactor(webui): 币种偏好按 providers 草稿的写法直接读写 localStorage,删掉 prefs.ts 的兜底
+5b8a1c3d|fix(webui): keep the usage currency across page changes
+1cd30a7e|docs(philosophy): 「不是什么」排除的是工程问题，不是替用户办事
+ace4c640|revert: fix(providers/webui)!: 已存的密钥只发往存它时的地址
+722df89b|revert: fix(providers/webui): 换地址的提示写成协议、主机或端口变了，providers.md 跟上新契约
+36008dd7|fix(providers/webui): 换地址的提示写成协议、主机或端口变了，providers.md 跟上新契约
+547d1582|docs(webui): 防嵌框注释只留约束，路由表写明草稿测试同样回 409
+fc0a7a6b|fix(providers/transport): SSE 行与事件的上限取本次请求输出上限的两倍，撤掉错误体上限
+2e5b8240|fix(providers/webui)!: 已存的密钥只发往存它时的地址
+11aca076|fix(providers/transport): 模型请求遇到重定向即失败，不再跟过去
+c23d0338|fix(providers/transport): SSE 单行与单个事件限 16M 字符，换行只搜一遍，错误体最多读 64 KiB
+baac8c69|fix(world): storeSecret 校验变量名和值，写入仅本人可读
+715506ef|fix(providers/webui): 端点密钥只给本人读，整文件替换，没有密钥变量的端点复制时不带 .env
+09e7ba97|fix(webui): 省了端口的 Origin 按默认端口比较，只有本机页面能嵌框
+26a32f51|fix(bots/cormini): 交接笔记不收录投递计数通知,合并提示写出现总次数
+b94a7d4d|test(webui): 拆开测试桩里挤在一行的两个方法
+32f76e50|feat(webui): 用量页粒度选「自动」时在选择器旁写出实际粒度
+1510743b|fix(webui): 用量页的费用口径沿用报价设置页的叫法
+de4713d6|perf(webui): 用量页一次请求取回格子图的逐日 token
+2bb798e9|feat(core): aggregateUsage 可在同一次聚合里附带逐日 token 合计
+440f4dd8|fix(webui): 用量页总览的窄屏换列查询改用 webui-content 容器
+8a495c74|docs(webui): 活跃度常量的注释指向实际的样式位置
+1ff53a3b|feat(webui): 用量页按节重排，加入 Token 活跃度格子图
+02d058c2|feat(webui): 分段按钮的选中底色改为可滑动的滑块
+02682f69|build(package.json): 版本 0.2.6
+39d0170a|docs(worlds/bilibili): 登录段只写行为，删掉对按钮与页面的叙述
+ed515e6a|fix(worlds/bilibili): 排队提示词写明列表何时显示在画面上
+eb87cefc|fix(worlds/bilibili): 视频排队的备注不设字数上限
+86a28a19|feat(worlds/bilibili): 「登录 B 站」面板用浏览器确认登录，免手填 SESSDATA
+e7804d9c|fix(worlds/bilibili): 隐藏的 Overlay 组件连面板一起不显示
+09df3d57|feat(worlds/bilibili): Overlay 视频排队组件与 bilibili_update_video_queue
+20b2aa52|refactor(worlds/bilibili): 公告文件的原子写入抽成 writeStateFile
+e7eafe21|feat(worlds/bilibili): 内置「半透明黑」样式作为组件默认面板
+d54a0d83|build(package.json): 版本 0.2.5
+2299c24b|fix: Windows 选路径、文件占用重试、主循环退出事件、潜影盒 (#293)
+52c26963|fix: 用量账本按块读取、save_blob 接受只给哈希的句柄、新装 World 后提示激活 (#292)
+469f496a|build(package.json): 版本 0.2.4
+4a143855|fix: 存储项按归属区分、World 实例 id 校验，补配置生效与 dataDir 文档 (#287)
+048ab3b2|feat(worlds): bilibili、minecraft、qq、websearch 四个扩展包带图标 (#286)
+bc56cce8|feat(webui): 市场 World 卡片显示前缀与工具定义的 token 占用 (#284)
+06e385a4|fix(webui): 窄屏顶栏留下暂停、设置和关机，导航只显示图标 (#285)
+ed27437e|fix(cormini): 前缀工作区清单把直属文件超过 LIST_DIR_CAP 的目录折叠为一行计数 (#281)
+d0192019|fix(worlds/minecraft): chat 只放行说话，退回 / 开头的文本 (#280)
+222bf241|docs: link the palailab.org website from both READMEs
+087289df|build(package.json): 版本 0.2.3
+fba8cfed|fix(providers/transport): 明文回放不再带签名块，本地估算只计一份推理 (#275)
+f4c50508|fix(extensions): 评论快照的 discussion 是完整地址，不再当编号拼一次 (#274)
+8bdab103|fix(worlds/minecraft): 看过字幕后再穿出口门也回 PERFORM_RESPAWN,逃生回执不再归因没有 op (#273)
+786b79a9|build(package.json): 版本 0.2.2
+6d8c7b4b|fix(cormini): 交接笔记的最近段从越过软阈值那一批的开头算起 (#269)
+20145de2|fix(core): .env 密钥只在同一行匹配,空的 NAME= 不再读到下一行 (#268)
+852bc5bf|fix(extensions): 官方索引读不到 raw 时改走 contents API,并沿用上次的 (#265)
+4fe01bfb|fix(extensions): pnpm 升到 11.28.6,修多条 minimumReleaseAgeExclude 只认第一条 (#266)
+db55e759|fix(core): 重启补投跳过 session 事件块里已有的事件 (#264)
+514ae613|build(package.json): 版本 0.2.1
+b387044c|ci(ci.yml): 模板 job 把 cortico 指到本次打的包再安装
+1f35f7d2|fix(extensions): Day0 扩展安装问题(卸载后再装、原生构建、模板 install) (#260)
+0cb68f34|build(package.json): 版本 0.2.0 (#259)
+87a650e5|feat(extensions): 上一版契约的扩展经过渡层照常加载,下个大版本删除 (#258)
+54004f86|feat(extensions): 市场读官方索引的 catalog 字段与包详情,自描述与更新日志从详情取 (#254)
+0467eca6|docs: provider 文档写上 describe,undeclared 只写数据不写布局
+bded0ceb|docs: 扩展升到当前契约的迁移说明,中英两份
+d25405b9|docs: WorldDefinition 与 BotDefinition 的字段表加上 describe
+8ba7064b|fix(extensions): 发布前清单不再让作者手填 cortico.describe,describe:extension 自己写
+c96578d7|feat(publish-worlds.ts): 内置 World 的 npm 包带 describe.json
+8850b637|feat(templates/extension): 模板带 describe:extension 生成的 describe.json
+3c39258b|feat: check:extension 加标签核对与发布前清单,模板带发布用的 AGENTS.md (#253)
+ff0ece98|feat: 内置 World、provider、Bot 与扩展模板写上自描述 (#255)
+33e906dc|feat: 扩展自描述的工具链与运行时核对 (#256)
+a2c4193c|feat: 扩展自描述的类型,World / provider / Bot 定义加 describe 字段
+9e720881|feat(extensions): 扩展市场服务端:官方索引、GitHub 登录、投票与评论 (#251)
+6095b240|feat(webui): 扩展市场升级前端(标签、徽标、投票与评论、自描述、更新日志) (#243)
+133d7182|refactor(extensions): check:extension 输出改为英文 (#244)
+ae13e4db|fix(extensions): 卸载扩展带 --config.minimum-release-age=0,不再因包发布不满 24 小时中止 (#252)
+8c7434f7|refactor!: 终端改称控制台,控制台改称 WebUI (#250)
+472694f8|fix(providers): 别的端点记下的项出线时不带 id,换到要求 fc 前缀的端点不再 400 (#249)
+18f2b6a4|fix(world): 工具撞名的拒绝理由写明双方 World id (#248)
+bec6f8b0|fix(providers): 请求失败的日志和错误带上 cause 的错误码与说明 (#247)
+e2a875dc|fix(core): 重启读回 session 时删去找不到调用的工具回执 (#246)
+1372ceab|fix(core): 工具返回值不合 ToolOutcome 时记失败回执，主循环不再退出 (#245)
+8f750c3d|feat(console): 添加底部完整提示词预览并调整载入说明 (#241)
+9469daf4|build(package.json): 版本 0.1.16 (#240)
+d5947348|feat(console): 扩展页可配置 npm 源，读正文断线也报具体原因 (#239)
+a580b98c|fix(providers): 探测把 403 地区拒绝、响应格式不兼容和鉴权、连接失败分开 (#238)
+8c2e0b41|feat(worlds): 装配时按 id 选仓内 World,未选的不被导入 (#237)
+1e1ea559|feat(providers): 明文回传可关闭合成推理填充,开关默认开 (#236)
+8e1b65a3|fix(console): 保留提示词编辑状态并改进变量交互 (#235)
+dce5c12f|build(package.json): 版本 0.1.15 (#234)
+088a0710|docs(console): 前缀预览、恢复默认与重载当前 session 列为公开路由 (#233)
+f70727be|build(package.json): 发布的包写上作者 Pal AI Lab (#232)
+54237a47|build(package.json): 版本 0.1.14 (#231)
+c5bb075f|fix(console): 关机回执的步骤耗时读 elapsedMs (#230)
+a4632824|docs(console): 提示词、关机与上传头像列为公开路由 (#229)
+7fd0d702|docs(console): 写明控制台 HTTP API 的公开范围，网页对下游不作承诺 (#228)
+d4b257b2|feat(console): 外观页的调色盘收进方案卡的折叠区，去掉重复与不实的说明 (#224)
+e21a5245|build(package.json): 版本 0.1.13 (#222)
+14ab329b|build: 打开 noUnusedLocals,清掉现存的未使用导入与变量 (#218)
+fd9ef56f|fix(extensions): 镜像 registry 不认 keywords: 时按关键字文本搜索,空市场写出 registry (#221)
+ae7dde12|fix(core): 实例锁按可执行文件名识别 PID 复用,锁冲突抛 InstanceLockedError (#220)
+b094425d|refactor(core): 删掉无调用方的方法与重复的防御代码 (#217)
+4444fc02|build(package.json): 版本 0.1.12 (#216)
+793a670b|fix(console): 表外文案按请求语言给出,Coopanion 可见的补全 11 种、内建 World 补中英 (#215)
+bdb5548f|fix(console): 弹窗层抬到窄屏顶栏之上 (#214)
+9039c336|feat(console): 时间线显示图片附件,新增 /api/blob 与 ui.lightbox (#213)
+7e2b480a|feat(console): 左栏连续收窄、底栏写出运行状态、图标线宽与勾选框主题色 (#212)
+1a52e8c4|fix(bot): 扩展页等处的 World 名按请求语言取 (#211)
+2318fbfe|docs(issue): 问题报告要求附与对应 Release 的 diff
+88a5e4dd|build(package.json): 版本 0.1.11 (#208)
+bdd38439|feat(worlds/minecraft): 外部服务器的连接方式、连接控制与登录失败原因 (#207)
+e256d2e3|feat(core): 用量报告按手填汇率换算到所选币种 (#206)
+3a74038f|feat(console): 控制台图标加衣服 shirt (#204)
+6ac1f64f|fix(core)!: 时间戳按时刻比较,timezone 缺省取本机时区 (#205)
+07cbf6b1|build(package.json): 版本 0.1.10 (#202)
