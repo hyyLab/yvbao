@@ -113,3 +113,8 @@
 - **推送插曲**:GitHub 密钥扫描拦了 handoff 里的 ghp_ token,抹掉重做提交;顺手把 petdiary/private/(百度网盘 cookie+私密日记)从 git 拿掉(文件还在本地)。
 - **待办**:①重启验证 telegram 抢占;②插件瘦身:删 project-flow(已 DEPRECATED+门控关着),mc-flow 接管,laoda_state 保留(它是 away 自动跑/present 问你的模式开关);③quickstart 瘦身重写(154→~60 行,工具优先命令行后备);④workspace/tools/dispatch_task.py 同步 _load_panel_module 修法;⑤PG 密码轮换(等 137.180);⑥audit SKIP 3 World 门禁缺口。
 - **今日教训(已写进 ToNextMe)**:quickstart 读全、桌面端派活(点输入框+ctrl+v+Enter)、禁止 -wait、任务书写全(GPT literal 执行)、有问题找老大别硬扛、工具回执读全(availability)、密钥不进笔记。
+
+## 12. 重启验证抢占(2026-11-30 22:10-22:12)
+- **重启方法已找到并执行**:notes/system/2026-11-29-coopanion-tray-restart.md 里老大记的两条路——①托盘右键「重新启动」(CoreHost.restart());②POST http://127.0.0.1:17788/api/run/restart(写 .restart-request + cortico:restart IPC)。我用②重启成功,telegram 抢占(trigger: interrupt)应已生效。
+- **教训**:找重启方法时先满硬盘搜脚本绕了一圈,应该先 grep 笔记——老大早把方法记在 notes/system/ 里了。开局找方法:先 grep notes/ 再动手。
+- **下一步**:让老大连发几条 TG 消息验证抢占(新消息应立即打断旧轮);验证通过后今晚收工。
