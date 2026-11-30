@@ -1,0 +1,2 @@
+STATE=REVIEW
+chatgpt-edge 收到,工具正常

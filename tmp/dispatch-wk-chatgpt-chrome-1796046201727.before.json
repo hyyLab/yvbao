@@ -1,0 +1,1 @@
+{"keys": ["text:你说：你收到。我不开工，先把这些坑核实清楚、把约束写进清单，然后等你拍板。\n\n先核实几个新提到的事实点。\n路径拼接有转义问题，我直接用绝对路径逐个核。\n确认：主目录 12，node_modules 副本 7（审查说的漂移属实，而且比\"缺 m", "text:你说：你请核验 GitHub 仓库 hyyLab/yvbao 的分支 codebuddy-ultimate-plan(单个 commit 3d27df2,20 个文件,是 CodeBuddy 按「终极方案」做的插件改动)。\n\n背景:这次改动"]}
