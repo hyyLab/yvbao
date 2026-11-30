@@ -11,7 +11,9 @@ export const TOOL_DECLS = [
   {
     name: 'laoda_state',
     tags: ['read'],
-    description: 'Read 老大 current presence state. Returns state (present/away), updatedAt, source, reason, version, isDefault, and availability.',
+    description:
+      'Read 老大 current presence state. Returns state (present/away), updatedAt, source, reason, version, isDefault, and availability. '
+      + '想查就查的参考信号，不是每步必读的权威值：平时靠观察老大当下的行为（在打字/在说话/TG 冒泡）自然判断他在不在、在哪个渠道；拿不准或要发通知时才查。',
     parameters: { type: 'object', properties: {}, additionalProperties: false },
   },
   {
