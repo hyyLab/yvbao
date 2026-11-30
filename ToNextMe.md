@@ -45,6 +45,14 @@
 10. **派活前评估难度**:简单的自己查,难的派小弟,核心是省自己的上下文。
 
 
+## 写给下一个我(2026-11-30 晚,自己觉得重要的)
+
+- **渠道跟着老大走**:他在哪个渠道发消息就在哪个渠道回(TG 活跃就回 TG,别死守「present=气泡」);laoda_state 描述已写明,行为上也要照做。
+- **感知桌面端 CodeBuddy 完成不用干等截屏**:查 Windows 通知库 `%LOCALAPPDATA%\Microsoft\Windows\Notifications\wpndatabase.db`(先 Copy 出来再 sqlite3 查 Notification 表,payload 是 toast XML,arrivaltime 转 local time)。
+- **改 ENV_PROMPT 前先确认哪份生效**:部署覆盖(`worlds/<name>/`)> 插件自带(`src/`)。2026-11-30 抢占说明改在了不生效的 src/ 副本上,两份已漂移。
+- **找方法先 grep notes/**:老大早把方法记在 notes/system/ 里了(如重启方法),别满硬盘搜脚本。
+- **任务书写全**:GPT 系 literal 执行,仓库/分支/commit/要做什么/输出什么一个不能省;「不用做别的」它们真不做别的。
+
 ## 详细避坑(低频,用到再查)
 
 以下 44 条完整避坑(派活/数据库/Next.js/CDP/astock 环境/数据口径/CodeBuddy 坑)见 git 历史:本文件瘦身前的版本在 commit 1dc3423,或翻 handoffs/ 与 archive/。遇到对应场景用 grep 搜关键词。
