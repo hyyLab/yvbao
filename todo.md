@@ -105,3 +105,11 @@
 - **harvest 已修**:F:\tools\panel\agent-mailbox\panel\dispatch_task.py 的 4 处 `import panel.cdp_read` 改成 `_load_panel_module()` 按文件路径加载(绕开 site-packages 里 HoloViz 的同名 panel 库遮蔽)。workspace/tools/dispatch_task.py 是旧副本未同步。
 - **待办**:①CodeBuddy 修复单验收;②quickstart 瘦身重写(154→~60 行,工具优先命令行后备,低频内容移 detailed);③PG 密码轮换(等 137.180);④audit SKIP 3 World 门禁缺口;⑤workspace/tools/dispatch_task.py 同步修法。
 - **新学**:桌面端派活=点输入框+剪贴板 ctrl+v+Enter(别用命令行,会读不全);quickstart 必须读全(6.6 桌面端坐标节);工具说明在 describe.json。
+
+## 11. 抢占完成 + 今日收尾(2026-11-30 22:00-22:10)
+- **五项修复+两个小尾巴全部完成并推送**:codebuddy-ultimate-plan 分支最新 commit b0f0f73。链路:219c346(五项修复+密钥抹除)→ f1f9c87(project_confirm 描述+#refs ok 透传)→ 715574d(laoda_state 渠道规则描述)→ b0f0f73(telegram 抢占)。
+- **telegram 抢占已实现**(CodeBuddy 桌面端做的,我验收通过):两处入站 pushEvent 的 trigger 从 debounce 改成 interrupt,参考桌宠语音打断机制(Core 层 loop.interruptCurrentRound:已外化输出保留、未外化取消、新事件不丢)。改了 world.js/definition.js/describe.json/ENV_PROMPT.md 4 个文件。**待重启 Coopanion 生效,重启后让老大连发几条 TG 消息测试**。
+- **laoda_state 描述已改**:加了「老大在哪个渠道发消息就在哪个渠道回复,availability 辅助判断,不要只按 present/away 死板决定渠道」——起因是老大在 TG 聊天时我按 present 只发气泡不发 TG。
+- **推送插曲**:GitHub 密钥扫描拦了 handoff 里的 ghp_ token,抹掉重做提交;顺手把 petdiary/private/(百度网盘 cookie+私密日记)从 git 拿掉(文件还在本地)。
+- **待办**:①重启验证 telegram 抢占;②插件瘦身:删 project-flow(已 DEPRECATED+门控关着),mc-flow 接管,laoda_state 保留(它是 away 自动跑/present 问你的模式开关);③quickstart 瘦身重写(154→~60 行,工具优先命令行后备);④workspace/tools/dispatch_task.py 同步 _load_panel_module 修法;⑤PG 密码轮换(等 137.180);⑥audit SKIP 3 World 门禁缺口。
+- **今日教训(已写进 ToNextMe)**:quickstart 读全、桌面端派活(点输入框+ctrl+v+Enter)、禁止 -wait、任务书写全(GPT literal 执行)、有问题找老大别硬扛、工具回执读全(availability)、密钥不进笔记。
