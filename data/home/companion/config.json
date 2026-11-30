@@ -1,0 +1,684 @@
+{
+  "displayName": "鱼宝",
+  "language": "zh",
+  "activeProvider": "sage-195",
+  "providerSchemaVersion": 3,
+  "context": {
+    "keepPastThinking": true,
+    "maxTokens": 128000,
+    "keepRatio": 0.25,
+    "softRatio": 0.85,
+    "firstTurn": false
+  },
+  "web": {
+    "port": 17788
+  },
+  "worlds": {
+    "desktop-pet": {
+      "cua": {
+        "permission": "never-ask",
+        "enabled": true,
+        "control": true,
+        "grantMinutes": 30,
+        "skipTerminalAsk": false,
+        "userIdleMs": 2000,
+        "maxYieldWaitMs": 15000,
+        "screenshot": {
+          "maxWidth": 1280,
+          "maxHeight": 800,
+          "quality": 75,
+          "afterAction": true,
+          "settleMs": 500
+        }
+      },
+      "user": "老大",
+      "skin": {
+        "figure": "whale",
+        "scheme": "deepseek-cape",
+        "palette": "mint",
+        "head": "none",
+        "side": "none",
+        "glasses": "none",
+        "neck": "none",
+        "colors": {
+          "head": {
+            "main": "body",
+            "acc": "eye"
+          },
+          "side": {
+            "main": "eye",
+            "acc": "eye"
+          },
+          "glasses": {
+            "main": "body",
+            "acc": "eye"
+          },
+          "neck": {
+            "main": "eye",
+            "acc": "eye"
+          }
+        }
+      },
+      "figureScales": {
+        "coo": 1,
+        "whale": 1
+      },
+      "roam": "off",
+      "touch": {
+        "wakeOn": "poke",
+        "enabled": true
+      },
+      "asr": {
+        "enabled": true,
+        "mic": {
+          "hotkey": "RightCtrl*2",
+          "mode": "hold"
+        },
+        "engine": "funasr"
+      },
+      "window": {
+        "frameRate": 60,
+        "scale": 1.25,
+        "enabled": true,
+        "bubbleSize": 1.15,
+        "fontSize": 1.15,
+        "bubbleSpeed": 1,
+        "glow": 7,
+        "lockFrameRate": false,
+        "hideWhenFullscreen": false,
+        "passWhenFullscreen": false,
+        "overTaskbar": true,
+        "hideFromCapture": false,
+        "exportOverlay": false,
+        "electronFile": ""
+      },
+      "hoverButtons": "chat,voice,roam,size",
+      "theme": "light",
+      "rememberPosition": false,
+      "doubleClickChat": false,
+      "statusBubble": true,
+      "saidBubbles": true,
+      "selfAdjust": "default",
+      "port": 7797,
+      "sound": true,
+      "speech": {
+        "enabled": false,
+        "pitch": "mid",
+        "pitchHz": 400,
+        "speed": "mid",
+        "unitsPerSecond": 13
+      },
+      "typeKey": {
+        "enabled": true,
+        "hotkey": "LeftCtrl*2"
+      },
+      "sounds": {
+        "volume": 100,
+        "move": false,
+        "touch": false,
+        "face": false,
+        "snore": false,
+        "talk": false,
+        "ui": true,
+        "alert": true,
+        "snoreSeconds": 0,
+        "panByPosition": true
+      }
+    },
+    "clawbridge": {
+      "enabled": false
+    },
+    "screen-companion": {
+      "enabled": false,
+      "screen": "",
+      "maxWidth": 1920,
+      "autoObserve": false,
+      "captureIntervalMs": 10000,
+      "motionThreshold": 0.05,
+      "activity": "适中",
+      "pushCooldownMs": 20000,
+      "captureMode": "全屏",
+      "activityMemoryEnabled": true,
+      "mediumMemoryHours": 72,
+      "activitySessionGapMinutes": 30,
+      "longPromotionSessions": 3,
+      "longMemoryDays": 30,
+      "compressedRetentionDays": 30,
+      "activityMemoryMaxItems": 300
+    },
+    "gpt-sovits": {
+      "enabled": false,
+      "voice": {
+        "preset": "xll",
+        "name": "",
+        "audio": "F:\\pet\\Coopanion\\data\\extensions\\node_modules\\.pnpm\\@wocwang+cortico-world-gpt-sovits-for-coopanion@0.9.5\\node_modules\\@wocwang\\cortico-world-gpt-sovits-for-coopanion\\assets\\voices\\xll.zh.wav",
+        "text": "你听起来有点累，要不要休息一下？"
+      },
+      "ttsEngine": "cloud",
+      "cloudProvider": "breeze",
+      "cloudBaseUrl": "https://api.breeze.blue/v1",
+      "cloudModel": "",
+      "cloudVoiceId": "voc_u3nxkd5578wc",
+      "cloudVoices": [
+        {
+          "id": "voc_d7fhsuhdaptx",
+          "name": "大肥鱼（破晓版）",
+          "language": "zh"
+        },
+        {
+          "id": "voc_rn489h83rcvs",
+          "name": "大肥鱼（偶像版）",
+          "language": "zh"
+        },
+        {
+          "id": "voc_rh6e8hdbraz6",
+          "name": "哈基米娘",
+          "language": "zh"
+        },
+        {
+          "id": "voc_b86bfwct4cjn",
+          "name": "香农小姐",
+          "language": "zh"
+        },
+        {
+          "id": "voc_8yud7hz7c9q2",
+          "name": "大肥鱼（迷糊版）",
+          "language": "zh"
+        },
+        {
+          "id": "voc_u3nxkd5578wc",
+          "name": "大肥鱼（机灵版）",
+          "language": "zh"
+        },
+        {
+          "id": "voc_reys5un5t4ed",
+          "name": "深思先生",
+          "language": "zh"
+        },
+        {
+          "id": "voc_rc894j8q2auu",
+          "name": "知绘小姐",
+          "language": "zh"
+        },
+        {
+          "id": "voc_dwxwsww5kgt3",
+          "name": "京巷潮生",
+          "language": "zh"
+        },
+        {
+          "id": "voc_8c7ratcc5u6z",
+          "name": "京巷书灯",
+          "language": "zh"
+        },
+        {
+          "id": "voc_t8m9nf8cxm7t",
+          "name": "京巷霞光",
+          "language": "zh"
+        },
+        {
+          "id": "voc_q5v7k4z3w8x8",
+          "name": "京巷夜航",
+          "language": "zh"
+        },
+        {
+          "id": "voc_npwtkmzzp8tj",
+          "name": "京巷风铃",
+          "language": "zh"
+        },
+        {
+          "id": "voc_fevnah8q29g4",
+          "name": "京巷旧梦",
+          "language": "zh"
+        },
+        {
+          "id": "voc_w6vamumhjzqd",
+          "name": "京巷晴川",
+          "language": "zh"
+        },
+        {
+          "id": "voc_ekddz332vs7k",
+          "name": "京巷秋声",
+          "language": "zh"
+        },
+        {
+          "id": "voc_wndr9ypnf2z5",
+          "name": "京巷山回",
+          "language": "zh"
+        },
+        {
+          "id": "voc_kn7faxe6cbh5",
+          "name": "京巷月台",
+          "language": "zh"
+        },
+        {
+          "id": "voc_np3xmf3huzwe",
+          "name": "京巷灯语",
+          "language": "zh"
+        },
+        {
+          "id": "voc_4ksq8q2r7jfy",
+          "name": "京巷茶烟",
+          "language": "zh"
+        },
+        {
+          "id": "voc_ggbe53m428n3",
+          "name": "京巷竹影",
+          "language": "zh"
+        },
+        {
+          "id": "voc_pa578rtrxqmq",
+          "name": "京巷长街",
+          "language": "zh"
+        },
+        {
+          "id": "voc_7thaaq9mhxsx",
+          "name": "京巷云岚",
+          "language": "zh"
+        },
+        {
+          "id": "voc_yszr7nvpf8t7",
+          "name": "京巷松风",
+          "language": "zh"
+        },
+        {
+          "id": "voc_z8ntwsqnhc88",
+          "name": "京巷雨声",
+          "language": "zh"
+        },
+        {
+          "id": "voc_66nvnuy3yejq",
+          "name": "京巷星渡",
+          "language": "zh"
+        },
+        {
+          "id": "voc_duu8rtxt5uw3",
+          "name": "京巷微澜",
+          "language": "zh"
+        },
+        {
+          "id": "voc_yca5b5ysa3ph",
+          "name": "京巷暖巷",
+          "language": "zh"
+        },
+        {
+          "id": "voc_h5g4wgpcp8yv",
+          "name": "京巷清谈",
+          "language": "zh"
+        },
+        {
+          "id": "voc_s4j4q7gpyb7m",
+          "name": "京巷晨语",
+          "language": "zh"
+        },
+        {
+          "id": "voc_z3f6ayzjejtj",
+          "name": "京巷暮声",
+          "language": "zh"
+        },
+        {
+          "id": "voc_4uvbyx9fdgqa",
+          "name": "海岛潮生",
+          "language": "zh"
+        },
+        {
+          "id": "voc_q2mcku92htxt",
+          "name": "海岛林深",
+          "language": "zh"
+        },
+        {
+          "id": "voc_j5y79gt87wxh",
+          "name": "海岛书灯",
+          "language": "zh"
+        },
+        {
+          "id": "voc_7f454x7ygzuz",
+          "name": "海岛夜航",
+          "language": "zh"
+        },
+        {
+          "id": "voc_6a4eyhqpv8xa",
+          "name": "海岛风铃",
+          "language": "zh"
+        },
+        {
+          "id": "voc_zs7ujsc6mf6h",
+          "name": "海岛霞光",
+          "language": "zh"
+        },
+        {
+          "id": "voc_bg4tqcumsa4t",
+          "name": "海岛旧梦",
+          "language": "zh"
+        },
+        {
+          "id": "voc_bhwjh7bzb7q6",
+          "name": "海岛晴川",
+          "language": "zh"
+        },
+        {
+          "id": "voc_nzca5b8qt9ee",
+          "name": "海岛河湾",
+          "language": "zh"
+        },
+        {
+          "id": "voc_ugbm7a94enzr",
+          "name": "海岛秋声",
+          "language": "zh"
+        },
+        {
+          "id": "voc_g4cw7jdyjm5m",
+          "name": "海岛月台",
+          "language": "zh"
+        },
+        {
+          "id": "voc_teahp4pdspff",
+          "name": "海岛山回",
+          "language": "zh"
+        },
+        {
+          "id": "voc_wf5dud823q45",
+          "name": "海岛灯语",
+          "language": "zh"
+        },
+        {
+          "id": "voc_p87fr9f9zvem",
+          "name": "海岛茶烟",
+          "language": "zh"
+        },
+        {
+          "id": "voc_bpx3srkgnswb",
+          "name": "海岛竹影",
+          "language": "zh"
+        },
+        {
+          "id": "voc_2ruyyteuyqnf",
+          "name": "海岛云岚",
+          "language": "zh"
+        },
+        {
+          "id": "voc_eanawfjdngmt",
+          "name": "海岛长街",
+          "language": "zh"
+        },
+        {
+          "id": "voc_tnrhqcc68svz",
+          "name": "海岛雨声",
+          "language": "zh"
+        },
+        {
+          "id": "voc_8eenh4amq9kf",
+          "name": "海岛松风",
+          "language": "zh"
+        }
+      ],
+      "cloudKeyMask": "brz_…SObn",
+      "outputDevice": "",
+      "audioBackend": "wasapi"
+    },
+    "websearch": {
+      "enabled": false
+    },
+    "wardrobe-studio": {
+      "enabled": false
+    },
+    "coding-agent-notify": {
+      "enabled": false
+    },
+    "fishtools": {
+      "enabled": false,
+      "brain": {
+        "play": {
+          "shadow": false
+        }
+      },
+      "memory": {
+        "enabled": false,
+        "dir": "F:\\pet\\Coopanion\\data\\home\\companion\\workspace\\memory",
+        "intervalSec": 120,
+        "props": {
+          "enabled": true
+        },
+        "ownerQq": "",
+        "rules": {
+          "enabled": true,
+          "file": "rules.md",
+          "maxChars": 1200,
+          "mine": {
+            "enabled": true
+          },
+          "pendingFile": "rules.pending.jsonl"
+        },
+        "recall": {
+          "enabled": true,
+          "blockChars": 520,
+          "topK": 3,
+          "autoInject": true,
+          "minScore": 0.3,
+          "cooldownSec": 15,
+          "minShared": 2,
+          "echoWindowMin": 10,
+          "dfMaxCount": 8,
+          "crossChat": false,
+          "poolTopK": 12,
+          "covMin": 0.25,
+          "cap": 2,
+          "toolCovMin": 0.18,
+          "whoCovMin": 0.12,
+          "contextLines": true,
+          "stripEcho": true,
+          "maxMs": 600,
+          "coldLookup": true,
+          "autoMinScore": 0.25,
+          "metaQuota": 1
+        }
+      },
+      "sticker": {
+        "enabled": false,
+        "imageDir": "F:\\pet\\Coopanion\\resources\\app\\build\\cortico\\bots\\cormini\\images",
+        "viewMaxMB": 3,
+        "thumbMaxMB": 10,
+        "chance": 20,
+        "cooldownSec": 120,
+        "indexFile": "F:\\pet\\Coopanion\\data\\home\\companion\\data\\sticker-index.json",
+        "emojiDir": "F:\\pet\\Coopanion\\data\\home\\companion\\stickers"
+      }
+    },
+    "thoughts": {
+      "enabled": false,
+      "autoTranslate": true,
+      "maxBlocks": 40,
+      "maxChars": 20000,
+      "paused": false
+    },
+    "stock": {
+      "enabled": false
+    },
+    "devtools": {
+      "enabled": true
+    },
+    "memory-core": {
+      "enabled": false,
+      "memoryEnabled": true,
+      "siteEnabled": true,
+      "sitePort": 7801,
+      "preactivateLines": 2,
+      "shareSelfThought": true,
+      "absorbSelfThought": true,
+      "captureTurns": true,
+      "captureAll": false,
+      "captureSenders": "^(desktop-pet\\.(chat|message|answer|voice)|private:|qq\\.private\\.|starpost\\.private\\.)",
+      "captureMinLength": 4,
+      "recallLimit": 5,
+      "recallMaxChars": 600,
+      "recallUseAging": false,
+      "chillAfterDays": 30,
+      "rawRetentionDays": 14,
+      "rawArchiveDays": 365,
+      "captureBackfill": false,
+      "nightlyConsolidate": true,
+      "nightlyHour": 3,
+      "workspaceScanEnabled": true,
+      "workspaceDirs": "{workspace}/memories,{workspace}/notes",
+      "workspaceExts": "md,txt",
+      "workspaceMaxFiles": 300,
+      "workspaceMaxFileKB": 256,
+      "proactiveEnabled": true,
+      "proactiveMinGapMin": 100,
+      "proactiveJitterMin": 25,
+      "proactiveDailyCap": 3,
+      "idleGateMin": 20,
+      "requireRecentUserHours": 5,
+      "promiseRepeatDays": 1,
+      "quietStart": "23:30",
+      "quietEnd": "08:00",
+      "sleepStart": "01:00",
+      "sleepEnd": "08:00",
+      "energyDecayPerHour": 0,
+      "contextEveryMin": 0
+    },
+    "pet-diary": {
+      "enabled": false
+    },
+    "netease-music": {
+      "enabled": false
+    },
+    "voice-qq": {
+      "enabled": false,
+      "engine": "breeze",
+      "voiceId": "voc_pzggpj87tb6r",
+      "defaultTarget": "",
+      "groupAllowList": "",
+      "dailyLimit": 50,
+      "keepFiles": 50,
+      "transport": "auto",
+      "onebotPort": 3000,
+      "sendConnectTimeoutMs": 5000,
+      "allowSelfTrigger": true
+    },
+    "voice-local": {
+      "enabled": false,
+      "engine": "breeze",
+      "voiceId": "voc_u3nxkd5578wc",
+      "customVoiceId": "",
+      "play": true,
+      "volume": 1,
+      "defaultSpeed": 1,
+      "dailyLimit": 1000,
+      "keepFiles": 50,
+      "allowSelfTrigger": true,
+      "maxTextChars": 200,
+      "synthTimeoutMs": 60000,
+      "outDir": "",
+      "breezeKeyEnv": "BREEZE_API_KEY",
+      "breezeBaseUrl": "",
+      "minimaxKeyEnv": "MINIMAX_API_KEY",
+      "minimaxVoiceId": "female-shaonv",
+      "minimaxModel": "speech-02-turbo",
+      "minimaxEndpoint": "cn"
+    },
+    "ocr": {
+      "enabled": true,
+      "allow": false,
+      "defaultScale": 2,
+      "foregroundOnly": false,
+      "language": "",
+      "timeoutSec": 80,
+      "autoObserve": true,
+      "intervalMs": 60000,
+      "captureText": false,
+      "heartbeatDispatch": false,
+      "dispatchTaskPy": "E:\\Tools\\Anaconda\\envs\\xiuxian\\python.exe",
+      "dispatchTaskScript": "F:\\pet\\Coopanion\\data\\home\\companion\\workspace\\tools\\dispatch_task.py",
+      "heartbeatListeners": {
+        "dispatch_watch": {
+          "enabled": true,
+          "minIntervalMs": 120000,
+          "timeoutMs": 15000
+        }
+      }
+    },
+    "canvas": {
+      "enabled": false
+    },
+    "draw": {
+      "enabled": false
+    },
+    "github": {
+      "enabled": false
+    },
+    "workbuddy": {
+      "enabled": false
+    },
+    "think-chinese": {
+      "enabled": true
+    },
+    "laoda-state": {
+      "enabled": true
+    },
+    "mc-flow": {
+      "enabled": true
+    },
+    "project-flow": {
+      "dbPath": "project-flow/projects.sqlite3",
+      "repoPath": "F:\\astock-src",
+      "repoMap": {
+        "hyyLab/astock": "F:\\astock-src",
+        "hyyLab/yvbao": "F:\\pet\\coopanion-source-upload"
+      },
+      "dispatchTaskPy": "E:\\Tools\\Anaconda\\envs\\xiuxian\\python.exe",
+      "dispatchTaskScript": "F:\\pet\\Coopanion\\data\\home\\companion\\workspace\\tools\\dispatch_task.py",
+      "judges": {
+        "plan": {
+          "keywords": [
+            "确认"
+          ],
+          "forbid": [
+            "需要再改",
+            "有问题"
+          ]
+        },
+        "debate": {
+          "minChangedLines": 1
+        },
+        "final": {
+          "keywords": [
+            "确认"
+          ]
+        },
+        "field": {},
+        "test": {
+          "passMarker": "PASS"
+        },
+        "review": {
+          "keywords": [
+            "确认没问题",
+            "没问题",
+            "可以放行",
+            "确认交付",
+            "VERDICT: CONFIRMED"
+          ]
+        }
+      },
+      "enabled": true
+    },
+    "clawbot": {
+      "enabled": false,
+      "networkMode": "inherit",
+      "proxyUrl": "",
+      "forceIpv4": false
+    },
+    "telegram-bot": {
+      "enabled": true,
+      "chatId": ""
+    }
+  },
+  "companion": {
+    "contextRing": true,
+    "telemetry": false,
+    "autoUpdate": false
+  },
+  "rounds": {
+    "soft": 20,
+    "hard": 40
+  }
+}

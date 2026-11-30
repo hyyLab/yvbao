@@ -1,0 +1,15 @@
+{
+  "name": "cortico-extensions",
+  "private": true,
+  "dependencies": {
+    "@wocwang/cortico-world-gpt-sovits-for-coopanion": "0.9.5",
+    "coopanion-world-think-chinese": "0.1.0",
+    "cortico-world-devtools": "0.0.5",
+    "cortico-world-ocr-local": "link:./cortico-world-ocr-local",
+    "cortico-world-laoda-state-local": "link:./cortico-world-laoda-state-local",
+    "cortico-world-project-flow-local": "link:./cortico-world-project-flow-local",
+    "cortico-world-screen-companion": "0.1.1",
+    "cortico-world-telegram-bot-local": "link:./cortico-world-telegram-bot-local",
+    "cortico-world-mcflow-local": "link:./cortico-world-mcflow-local"
+  }
+}
