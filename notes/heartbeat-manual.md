@@ -84,7 +84,7 @@ OCR 心跳**不再**直读项目库、不再带 `[项目心跳]` 块（跨 World
 
 - `present` / `away` **只影响通知渠道，不影响项目推进**：调 `notify_route` 决定渠道（sensitive 不外发），它只决策、你投递
 - 项目推进由主控自己判断和调工具完成，没有「away 自动跑 / present 等确认」的隐式模式（旧 project-flow 已 DEPRECATED）
-- 状态由 `laoda_state` 读权威值，不靠猜
+- 状态由 `laoda_state` 想查就查（平时靠观察，拿不准/发通知时才查），不靠猜
 
 ---
 
