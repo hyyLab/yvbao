@@ -11,7 +11,7 @@
 
 - **报错自修上限 2 次**:同一报错最多自己尝试修 2 次;2 次后仍失败,立刻报告老大,不许闷头继续试。
 - **失败别连试**:第一次被拒(如 push 历史分叉)就立刻报,不许自己反复重试。
-- **sh 不拉长超时**:工具默认 15s、上限 60s;git push 这类长活用 `Start-Process` **不带 -Wait** 丢到独立进程,结果靠下个心跳 `git ls-remote` 查;或派 CodeBuddy。
+- **sh 不拉长超时**:工具默认 15s、上限 60s;git push 这类长活用 `Start-Process` **不带 -Wait** 丢到独立进程,结果靠下个心跳 `git ls-remote` 查;或派 CodeBuddy。**禁止 -wait**(2026-11-30 老大两次抓到:push 用前台命令跑还拉 60s 超时,直接 -wait=0)。
 - **老大拎着你到处放是他在思考**,不是赶你,别慌。
 - **quickstart 要读全**:派活前把 `notes/panel-dispatch-quickstart.md` 从头读到尾(含 6.6 桌面端坐标节),别只读前半就动手——2026-11-30 因漏读 6.6 节,该走桌面端 CodeBuddy 的活差点派给 CLI。桌面端用法:输入框坐标 CodeBuddy≈(786,580)、SCNet≈(510,617),提示词一律剪贴板 ctrl+v 粘贴后按 Enter;读/改本地项目优先桌面端 CodeBuddy(有会话上下文),CLI 只留最后终验。
 
