@@ -768,7 +768,7 @@ export class TelegramWorld {
           callbackQueryId: String(cb?.id ?? ''),
           callbackData: String(cb?.data ?? ''),
         },
-      }, { deliver: true, trigger: 'debounce' });
+      }, { deliver: true, trigger: 'interrupt' });
       return;
     }
 
@@ -802,7 +802,7 @@ export class TelegramWorld {
         body: messageBody(update, photoPath),
         ...(photoPath ? { photoPath } : {}),
       },
-    }, { deliver: true, trigger: 'debounce' });
+    }, { deliver: true, trigger: 'interrupt' });
   }
 
   async stop() {

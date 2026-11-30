@@ -402,7 +402,7 @@
         "zh": "一条 Telegram 消息；正文是可读的一行，meta.raw 是原始更新。",
         "en": "A Telegram message; text is a readable line and meta.raw is the original update."
       },
-      "trigger": "debounce"
+      "trigger": "interrupt"
     }
   ],
   "prompts": [
