@@ -1,0 +1,418 @@
+yvbao 工具设计审查报告
+审查范围： hyyLab/yvbao → feat/design-review
+
+审查维度：
+1. 工具粒度：单一职责、同情境参数化、异情境拆分。
+2. 声明卫生：describe.json 与运行时 definition.js 的一致性。
+3. 工具 description：是否足以指导模型正确调用。
+4. 工具回执：是否只陈述可验证事实。
+5. 六个插件之间的设计一致性。
+审查以分支中的实际文件为依据。首先阅读了 design/工具设计原则与当前客观情况.md，并检查了六个插件的工具声明。
+一、总体结论
+建议整改
+目前的主要问题不是工具数量过多，而是工具粒度标准尚未贯彻到底，运行时声明与静态声明存在双重维护，部分工具 description 仍停留在功能介绍而不是调用指导。
+
+几个重要判断：
+- project_tick 是明确的粒度问题，但不能简单地把九个内部函数机械地拆成九个工具。
+- Telegram 的文字、图片、文件、语音发送，属于不同的输出情境，保留独立工具是合理的。
+- mcflow 的 12 个工具不应为了减少数量而合并。其账本、环境完整性、步骤租约属于不同情境。
+- laoda_state 的三个工具职责清晰，是目前较好的粒度参考。
+- OCR 的两个感知工具与一个诊断入口也基本合理。
+- describe.json 应成为可生成、可校验的静态产物，而不应与 definition.js 分别维护两套事件真相。
+二、逐插件审查
+1. project-flow-local
+P0：优先整改
+涉及文件：
+- data/extensions/cortico-world-project-flow-local/src/world.js
+- data/extensions/cortico-world-project-flow-local/src/definition.js
+- data/extensions/cortico-world-project-flow-local/describe.json
+问题 A：project_tick 聚合职责过多
+
+现有六个工具中，project_tick 没有参数，内部却执行完整的自动推进流程。
+
+从 world.js 可以确认，它至少涉及：
+1. 重试未成功投递的阶段事件。
+2. 读取老大在场状态。
+3. 遍历所有运行中项目。
+4. 执行项目级并发锁控制。
+5. 处理等待确认状态。
+6. 自动确认或等待人工确认。
+7. 派发外部 Agent 任务。
+8. 查询任务状态、收集结果及处理失败。
+9. 执行测试、判定、回退和阶段推送。
+这不是一个简单的「心跳推进一步」，而是多个情境的组合。
+
+建议拆分方向：
+工具	职责
+project_dispatch	派发当前步骤
+project_collect	收集指定步骤的执行结果
+project_evaluate	记录执行结果与判定证据
+project_advance	按明确条件推进或回退项目
+project_confirm	保留，负责人工确认
+project_push_retry	重试阶段通知
+
+project_status、project_create、project_decompose、project_cancel 保持独立。
+
+这里有一个重要边界：不建议把所有内部私有函数都暴露成工具。工具应该对应模型可以独立判断、调用、跳过和重试的操作，而不是对应每一个函数。
+
+尤其是 project_advance，不应该偷偷替模型决定是否自动确认。状态读取、证据记录与推进决策应当有明确边界。
+
+问题 B：状态机决策权存在冲突
+
+#presenceMode() 直接读取老大状态文件，并将 away 映射为 AUTO，然后在 #advanceProject() 中自动确认。
+
+这与设计文档中「决策权留给主控」的方向存在张力。
+
+建议将状态机定位为状态记录和操作执行设施；是否派发、是否确认、是否推进，由主控根据证据决定。
+
+问题 C：事件声明维护方式
+
+src/definition.js 中声明 project-flow.stage，静态 describe.json 中也有对应事件。
+
+这两处应明确主从关系，不能成为两份独立维护的定义。
+
+另外，project_tick description 中的「推进一步」不能充分表达它实际上会遍历多个项目、自动确认、派单和收集结果，属于描述粒度与实现粒度不一致。
+2. telegram-bot-local
+涉及文件：
+- data/extensions/cortico-world-telegram-bot-local/src/world.js
+- data/extensions/cortico-world-telegram-bot-local/src/definition.js
+- data/extensions/cortico-world-telegram-bot-local/describe.json
+- data/extensions/cortico-world-telegram-bot-local/src/ENV_PROMPT.md
+工具粒度：总体合理。
+
+九个工具分成四组：
+情境	工具	判断
+发送内容	telegram_send、telegram_photo、telegram_file、telegram_voice	保留四个
+交互反馈	telegram_answer_callback	独立合理
+连接诊断	telegram_status	独立合理
+历史与定时任务	telegram_events、telegram_schedule_list、telegram_schedule_cancel	独立合理
+
+特别说明：不能因为四个发送工具都有 chat_id、caption、schedule 等相似参数就合并。
+
+发送文字、发送图片、发送文件、发送语音的媒体语义和参数结构不同，属于不同情境。合并成 telegram_send(type, content, ...) 反而会增加模型的选择复杂度。
+
+Description 质量：中上。
+
+优点：
+- 文字发送说明了默认目标会话和定时发送。
+- 图片说明了三种输入来源。
+- 文件说明了本地绝对路径及大小限制。
+- 语音说明了 TTS 与直接发送音频两种模式。
+- Callback 工具说明了需要从事件中取得的 ID。
+不足：
+- telegram_status 没有明确建议什么时候使用。
+- telegram_events 缺少如何选择 kind、时间范围及 raw 的调用场景说明。
+- telegram_schedule_cancel 没有说明应先从 telegram_schedule_list 获取任务 ID。
+- telegram_voice 的 text 与 voice 二选一关系可以更明确地写进 schema 的约束和 description。
+事件声明：
+
+src/definition.js 声明 telegram-bot.message，静态描述也存在对应事件。
+
+这和 project-flow 一样，应该统一为源码定义、自动生成静态描述的模式，而不是人工维护两套。
+
+回执：
+
+发送工具的成功回执需要特别检查 Telegram API 实际返回的数据。建议统一返回：
+- 发送成功状态；
+- Telegram 返回的 message_id；
+- 实际目标 chat_id；
+- 如有定时任务，返回实际创建的 job ID。
+不能只回一个无法定位消息的短 ID，也不能在 API 没有确认时声称发送成功。
+3. mcflow-local
+P1：声明不一致及工具冗余
+涉及文件：
+- data/extensions/cortico-world-mcflow-local/src/world.js
+- data/extensions/cortico-world-mcflow-local/describe.json
+首先发现一个比工具数量更重要的问题：实际声明数量不一致。
+
+静态 describe.json 有 12 个工具，但运行时代码 TOOL_DECLS 还有：
+
+mc_render_panel
+
+因此，运行时实际有 13 个工具，而不是 12 个。
+
+这说明当前静态描述没有完整覆盖运行时工具声明。必须把它作为声明卫生问题处理，而不能只审查 12 个工具的设计。
+
+工具合并审查：
+工具	判断	理由
+mc_create	保留	创建项目情境
+mc_steps	保留	初始化步骤列表
+mc_read	保留	读取项目及事件
+mc_update	保留	更新项目状态及阶段备注
+mc_step	保留	更新单个步骤
+mc_event	保留	追加事件记录
+mc_list	建议合并	与 mc_read 的无参数模式重叠
+mc_env_begin	保留	环境变更前备份
+mc_env_verify	保留	变更后验证及必要恢复
+mc_env_check	保留	检查环境基线
+mc_claim	保留	获取步骤租约
+mc_lease	保留	续租或释放租约
+mc_render_panel	保留但补声明	面板渲染与账本数据读取不是同一使用情境
+
+这里最明确的合并对象是：
+
+mc_list → mc_read
+
+因为 mc_read 不传 project_id 时已经可以读取所有项目。两个工具没有形成有意义的情境差异。
+
+另外，mc_claim 和 mc_lease 不应合并。前者获取所有权，后者管理已获得的所有权，调用前置条件和操作语义不同。
+
+mc_env_begin、mc_env_verify、mc_env_check 也不应合并：它们分别对应变更前、变更后和日常检查三个时点。
+
+Description 质量：中等偏弱。
+
+不少 description 只介绍功能，没有充分说明调用边界。
+
+例如：
+- mc_create 没说明什么时候应设置 parent_project_id。
+- mc_steps 没说明已有步骤时不可重复初始化。
+- mc_update 没明确提醒状态变更必须由主控决定。
+- mc_event 没明确要求只写有来源依据的事实。
+- mc_claim 没说明竞争失败时如何处理。
+- mc_lease 没充分说明 renew 和 release 的参数差异。
+- mc_render_panel 没进入静态声明，模型也就无法从自描述中完整了解它。
+回执原则：
+
+mcflow 的实现整体比较符合客观事实回执原则。
+
+例如 mc_create 返回实际创建的项目 ID 和项目记录；mc_step 返回更新后的步骤记录；租约操作应以实际数据库结果为准。
+
+不建议增加「任务已顺利完成」「项目进展良好」之类主观结论。
+4. laoda-state-local
+设计质量较好
+涉及文件：
+- data/extensions/cortico-world-laoda-state-local/src/world.js
+- data/extensions/cortico-world-laoda-state-local/describe.json
+- data/extensions/cortico-world-laoda-state-local/src/state.js
+工具粒度：不建议合并。
+
+三个工具对应三个独立情境：
+- laoda_state：读取状态。
+- laoda_state_set：修改状态。
+- notify_route：根据状态和敏感度决定通知渠道。
+特别是 notify_route，只做决策、不执行投递，这个边界是正确的。
+
+Description：质量较好。
+
+laoda_state_set 有很好的调用约束：
+- 不从历史文档推断用户当前状态。
+- 不从假设、否定或过去时句子推断。
+- 明确区分 explicit_user、system、correction 等来源。
+- 使用 expectedVersion 支持并发版本保护。
+notify_route 也清楚地告诉模型它只返回渠道决策，调用者仍然需要完成投递。
+
+发现一个声明同步问题：
+
+运行时代码 src/world.js 对 laoda_state_set 的 description 比静态 describe.json 更完整。
+
+运行时增加了来源判断规则、reason 长度限制和 CAS 版本说明，但静态文件没有完整反映。
+
+这属于声明卫生问题：模型实际看到的定义和管理界面看到的自描述可能不同。
+
+回执：
+
+状态读取和路由返回的 version、state、reason 均属于可验证数据。
+
+需要注意 priority 当前虽然接受 normal/high，但 route() 的决策没有使用它。这是参数声明与实际行为不完全对应的问题。
+
+建议要么明确说明暂不参与路由决策，要么删除未生效参数。
+5. ocr-local
+涉及文件：
+- data/extensions/cortico-world-ocr-local/describe.json
+- data/extensions/cortico-world-ocr-local/src/
+工具粒度：合理。
+工具	判断
+ocr_screen	保留，负责读取屏幕文字
+ocr_find	保留，负责查找文字位置
+heartbeat_tick	保留为诊断入口，不作为日常感知工具
+
+ocr_screen 和 ocr_find 虽然都使用 OCR 结果，但使用情境不同：
+- 一个是获取当前屏幕文字。
+- 一个是定位已知文字。
+不应该合并成 ocr(pattern?)。
+
+Description：六个插件中较好的一类。
+
+尤其值得保留的内容：
+- 明确说明只能识别文字，不能识别图标、颜色、勾选状态。
+- 明确说明坐标是屏幕原始像素。
+- 说明多显示器可能出现负坐标。
+- 说明输出截断限制。
+- 说明 ocr_find 的正则匹配方式及非法正则降级行为。
+- 明确告诉模型正常心跳不需要调用 heartbeat_tick。
+这不是简单的功能介绍，而是能帮助模型决定何时调用、如何调用、如何解释结果的有效指导。
+
+回执：
+
+屏幕文字及其坐标是客观观测结果。
+
+需要确保事件 ocr.observed 也明确区分：
+- 实际识别到的文字；
+- 没有识别到文字；
+- 截屏或 OCR 执行失败；
+- 未执行本次识别。
+不能把「没有识别到文字」描述成「屏幕没有变化」。
+6. voice-local
+涉及文件：
+- data/extensions/cortico-world-voice-local/src/world.js
+- data/extensions/cortico-world-voice-local/src/index.js
+- data/extensions/cortico-world-voice-local/describe.json
+职责边界清晰
+只有一个工具：
+
+voice_say
+
+这是合理的，不需要为了增加原子性而拆成合成、存盘、播放三个工具。
+
+原因是对模型而言，这三个步骤构成同一个使用情境：
+
+让本机真正说出一句话。
+
+合成 WAV、保存文件和播放音频属于这个工具内部完成的实现步骤。
+
+反过来，若将来需要单独生成音频文件而不播放，那才是一个值得考虑的新情境，可以增加 voice_generate。
+
+Description：优秀。
+
+它明确表达：
+- 一次调用只念一句话。
+- 不会自动朗读气泡。
+- 不会在日常打字时使用。
+- 播放发生在本机音箱。
+- 返回音频时长、字节数和路径。
+这符合工具 description 应该告诉模型「何时使用、何时不要使用」的原则。
+
+回执：
+
+需要区分几个事实：
+- TTS 是否成功。
+- WAV 是否成功写入。
+- 播放是否成功启动。
+- 实际音频时长和文件字节数。
+不能仅凭合成成功就宣称已经播放成功。
+
+三、事件声明：统一规范建议
+涉及文件：
+- data/extensions/cortico-world-project-flow-local/src/definition.js
+- data/extensions/cortico-world-project-flow-local/describe.json
+- data/extensions/cortico-world-telegram-bot-local/src/definition.js
+- data/extensions/cortico-world-telegram-bot-local/describe.json
+这里需要区分两个概念：
+1. 运行时真正使用的事件声明。
+2. 给管理界面和扩展市场使用的静态自描述。
+目前项目代码已经有从 Definition.describe 生成 describe.json 的机制。因此，不能把源码与生成文件同时视为两份独立权威。
+
+我建议统一采用以下约定：
+唯一源头
+src/definition.js
+
+tools 和 events 的自描述统一在这里定义。
+
+
+pnpm describe:extension
+
+从 Definition 自动生成静态描述。
+
+
+describe.json
+
+仅作为生成产物提交，不允许人工独立修改。
+
+
+pnpm check:extension
+
+检查生成文件与源码是否一致。
+
+
+这里有一个容易忽略的细节：
+
+事件的实际投递代码仍然属于 World 实现，例如 world.js 中的 host.pushEvent()。
+
+definition.js 声明的是事件类型、语义和触发方式，不应该为了统一声明而把实际投递逻辑搬进去。
+
+另外，事件描述不能只写「项目阶段完成推送」，还应明确正文携带什么、由谁产生、什么情况下触发。
+
+对 Telegram 来说，也应明确 telegram-bot.message 包括普通消息和按钮回调，而不是让模型只根据事件名称猜测。
+四、回执诚实性专项审查
+这部分按「工具实际返回什么」而不是「description 声称返回什么」判断。
+插件	审查结果	主要问题
+project-flow	需改进	tick 返回动作摘要，但内部错误与推进结果混杂；自动判定不等于客观事实
+Telegram	需改进	立即发送成功后只返回短文本，没有保留 Telegram API 返回的 message_id
+mcflow	基本合格	大部分回执来自数据库实际记录；面板工具存在返回内容与描述不匹配
+laoda-state	合格	状态、版本、来源均有实际数据依据
+OCR	描述合格	静态声明准确；运行时各类观测失败回执仍需测试确认
+voice	需验证	应区分合成、写入和实际播放三个结果
+
+三个值得单独处理的问题：
+1. Telegram 的 #toolSend() 调用 sendMessage() 后没有保留 API 返回的消息对象，最终只返回 Sent to ... on Telegram.。建议保留 message_id 和 chat_id，便于追踪和核实。
+2. mcflow 的 mc_render_panel description 说返回文件路径，但实现还返回完整 HTML。建议回执只保留路径、项目数、事件数，避免将整份 HTML 塞入上下文。
+3. project-flow 的 #tick() 返回 ok: true，即使某些项目推进发生错误，也会把错误放在 actions 中。不能将顶层 ok: true 理解为所有项目都推进成功。应明确区分调度执行成功与每个项目执行结果。
+
+五、mcflow 工具粒度的最终裁决
+这部分单独总结，避免把「工具数量」和「工具质量」混为一谈。
+保留大部分工具
+mcflow 的设计可以归纳成四个领域：
+A. 项目账本
+mc_create
+mc_steps
+mc_read
+mc_update
+mc_step
+mc_event
+
+项目记录、步骤定义、状态更新和事件记录。
+
+B. 环境完整性
+mc_env_begin
+mc_env_verify
+mc_env_check
+
+备份、验证、基线检查，三个不同时点。
+
+C. 步骤租约
+mc_claim
+mc_lease
+
+获取所有权与管理所有权。
+
+D. 可视化
+mc_render_panel
+生成账本 HTML，属于独立的展示情境。
+
+裁决：
+- mc_list 合并到 mc_read。
+- mc_claim 和 mc_lease 保持分离。
+- 环境三件套保持分离。
+- mc_render_panel 保留，但必须补充自描述。
+- 不要为了追求少工具，把不同情境强行合并。
+另一个建议： mc_update 和 mc_step 虽然都有更新操作，但一个作用于项目，一个作用于步骤，不应合并。它们的资源对象和状态语义不同。
+
+六、优先级整改清单
+按照影响面、架构一致性和模型调用可靠性排序，共 10 项。
+优先级	整改任务	涉及文件
+P0	重新设计 project_tick，将决策、派单、收集、确认和推进解耦	project-flow-local/src/world.js、src/definition.js
+P0	确立 Definition 为唯一自描述源，describe.json 只能生成	project-flow-local/src/definition.js、telegram-bot-local/src/definition.js
+P0	补齐 mcflow 的 mc_render_panel 静态声明，修复 12/13 不一致	mcflow-local/src/world.js、describe.json
+P1	合并 mc_list 到 mc_read	mcflow-local/src/world.js、describe.json
+P1	补全六个插件的工具调用指导，尤其是 mcflow 和 Telegram	六个插件的 src/world.js、describe.json
+P1	统一 Telegram 发送回执，保留真实 message_id 和 chat_id	telegram-bot-local/src/world.js
+P1	修复 mc_render_panel 返回完整 HTML 的回执问题	mcflow-local/src/world.js
+P1	统一 laoda-state 静态与运行时 description、schema	laoda-state-local/src/world.js、describe.json
+P1	明确 project-flow 的自动确认权限及 cancel 状态语义	project-flow-local/src/world.js、src/definition.js
+P2	补充 OCR、voice 的失败场景和回执验证测试	ocr-local/src/、voice-local/src/world.js、相关测试文件
+
+七、最终评价
+我认为这六个插件不应该采用统一的工具数量指标，而应该采用统一的工具设计标准。
+
+我的最终判断：
+1. project-flow 是最需要重新审视的插件。 问题不只是 project_tick 太大，而是状态机替主控承担了部分决策。
+2. mcflow 的结构方向是正确的。 12 个工具并不算多，真正应该处理的是 mc_list 冗余、mc_render_panel 漏声明，以及 description 不够具体。
+3. Telegram 的四种发送工具应该保留。 不要把不同媒体情境强行抽象成一个万能发送工具。
+4. laoda-state 是较好的工具设计范例。 尤其是 notify_route 将决策和执行分离。
+5. OCR 和 voice 基本符合原子性原则。 不应为了工具数量更少而损失模型的操作自由度。
+6. 所有插件都应该执行声明一致性检查。 不能只检查 JSON 格式，还要检查运行时工具与静态工具、运行时事件与静态事件是否一致。
+最重要的一句话：
+
+工具数量不是设计目标。模型能够理解每个工具的使用情境，自主决定调用顺序，并且能够根据真实回执判断下一步，才是工具设计的目标。
+
+审查边界说明：本次以源码和静态声明审阅为主，没有实际启动 Coopanion 对六个插件进行端到端调用。因此，OCR、voice 的运行时失败回执以及 Telegram 各种媒体 API 的完整返回行为，仍应通过集成测试验证。
