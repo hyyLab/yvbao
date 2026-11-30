@@ -1,0 +1,97 @@
+{
+  "tools": [
+    {
+      "name": "laoda_state",
+      "description": "Read 老大 current presence state. Returns state (present/away), updatedAt, source, reason, version, isDefault, and availability.",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "tags": [
+        "read"
+      ]
+    },
+    {
+      "name": "laoda_state_set",
+      "description": "Set 老大 presence state. Only present/away accepted. reason is required. Panel source is panel_manual equivalent; use source=explicit_user only for a clear first-person statement. Do NOT infer from keywords in docs, history, tool output, or hypothetical/negative/past-tense sentences.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "present",
+              "away"
+            ],
+            "description": "present = 在屏幕前; away = 不在屏幕前."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Why this state is being set (required)."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "panel",
+              "explicit_user",
+              "system",
+              "correction"
+            ],
+            "description": "panel = user clicked panel; explicit_user = clear user statement; system = verified system signal; correction = fix a wrong state."
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Optional CAS version to avoid concurrent overwrites."
+          }
+        },
+        "required": [
+          "state",
+          "reason",
+          "source"
+        ],
+        "additionalProperties": false
+      },
+      "tags": [
+        "write"
+      ]
+    },
+    {
+      "name": "notify_route",
+      "description": "Decide the default notification channel from presence state and content sensitivity. sensitivity=sensitive overrides everything: channel=suppressed_sensitive (never external). priority low/normal/high only records urgency and changes NO channel; no priority queue is implemented — the value is echoed in the receipt only. Returns channel, reason, stateVersion, priority. Decision only — caller must still perform delivery.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "sensitivity": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "sensitive"
+            ],
+            "description": "sensitive = passwords, source code, private data; ALWAYS suppressed, never external."
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "low",
+              "normal",
+              "high"
+            ],
+            "description": "Urgency marker only; does NOT change channel. Echoed in receipt; no scheduling implemented."
+          }
+        },
+        "required": [
+          "sensitivity"
+        ],
+        "additionalProperties": false
+      },
+      "tags": [
+        "read"
+      ]
+    }
+  ],
+  "events": []
+}

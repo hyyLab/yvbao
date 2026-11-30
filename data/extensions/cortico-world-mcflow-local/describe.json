@@ -1,0 +1,349 @@
+{
+  "tools": [
+    {
+      "name": "mc_create",
+      "description": "Create a project record in the controller flow ledger.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "goal": {
+            "type": "string",
+            "minLength": 1
+          },
+          "repo": {
+            "type": "string",
+            "minLength": 1
+          },
+          "branch": {
+            "type": "string",
+            "minLength": 1
+          },
+          "parent_project_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "name",
+          "goal",
+          "repo",
+          "branch"
+        ],
+        "additionalProperties": false
+      },
+      "tags": [
+        "write"
+      ]
+    },
+    {
+      "name": "mc_steps",
+      "description": "Write the controller-defined ordered step list once; existing steps cause the operation to be rejected.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "steps": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "agent": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "title"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "project_id",
+          "steps"
+        ],
+        "additionalProperties": false
+      },
+      "tags": [
+        "write"
+      ]
+    },
+    {
+      "name": "mc_read",
+      "description": "Read all projects, or one project with ordered steps and its latest 50 events. Call first on every controller heartbeat.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "tags": [
+        "read"
+      ]
+    },
+    {
+      "name": "mc_update",
+      "description": "Update a project stage note and/or its status. Status must be ACTIVE, DONE, or CANCELLED.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "stage": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "DONE",
+              "CANCELLED"
+            ]
+          }
+        },
+        "required": [
+          "project_id"
+        ],
+        "additionalProperties": false
+      },
+      "tags": [
+        "write"
+      ]
+    },
+    {
+      "name": "mc_step",
+      "description": "Update a step status, task identifier, and/or note. Supply lease_token to require an unexpired matching lease; status must be PENDING, RUNNING, DONE, or FAILED.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "step_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "RUNNING",
+              "DONE",
+              "FAILED"
+            ]
+          },
+          "task_id": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "lease_token": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "step_id"
+        ],
+        "additionalProperties": false
+      },
+      "tags": [
+        "write"
+      ]
+    },
+    {
+      "name": "mc_event",
+      "description": "Append a controller-authored JSON detail record to the project event history.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "detail": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "project_id",
+          "detail"
+        ],
+        "additionalProperties": false
+      },
+      "tags": [
+        "write"
+      ]
+    },
+    {
+      "name": "mc_list",
+      "description": "List all projects in the controller flow ledger.",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "tags": [
+        "read"
+      ]
+    },
+    {
+      "name": "mc_env_begin",
+      "description": "Back up the selected existing deployment files before a controlled environment change. targets, when supplied, are file paths reported by environment validation.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "change_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "tags": [
+        "write"
+      ]
+    },
+    {
+      "name": "mc_env_verify",
+      "description": "Validate the deployment after a change; record a verified baseline on success, or restore the backup and record abandonment on failure.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "change_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "change_id"
+        ],
+        "additionalProperties": false
+      },
+      "tags": [
+        "write"
+      ]
+    },
+    {
+      "name": "mc_env_check",
+      "description": "Compare the current deployment with the latest successfully verified environment baseline.",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "tags": [
+        "read"
+      ]
+    },
+    {
+      "name": "mc_claim",
+      "description": "Atomically claim a pending or expired running step with a time-limited owner lease.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "step_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "owner": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lease_seconds": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "step_id",
+          "owner"
+        ],
+        "additionalProperties": false
+      },
+      "tags": [
+        "write"
+      ]
+    },
+    {
+      "name": "mc_lease",
+      "description": "Renew or release a step lease using its current lease token.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "step_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "renew",
+              "release"
+            ]
+          },
+          "lease_seconds": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "step_id",
+          "token",
+          "action"
+        ],
+        "additionalProperties": false
+      },
+      "tags": [
+        "write"
+      ]
+    },
+    {
+      "name": "mc_render_panel",
+      "description": "Render the ledger panel HTML to a file and return its path plus project/event counts. Writes a file (not read-only). Call only when a refreshed panel is needed — not on every heartbeat.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "out_path": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "tags": [
+        "write"
+      ]
+    }
+  ],
+  "events": []
+}

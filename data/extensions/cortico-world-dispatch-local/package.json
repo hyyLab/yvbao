@@ -1,0 +1,19 @@
+{
+  "name": "cortico-world-dispatch-local",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "派活与验证 World：把 dispatch_task.py 工具化为原子工具，只回客观事实，不替主控判定。本地插件。",
+  "license": "MIT",
+  "main": "./src/index.js",
+  "exports": { ".": "./src/index.js" },
+  "files": ["src", "describe.json"],
+  "engines": { "node": ">=22" },
+  "keywords": ["cortico-world", "cortico", "coopanion", "dispatch", "local"],
+  "cortico": {
+    "kind": "world",
+    "api": 6,
+    "name": "cortico-world-dispatch-local",
+    "displayName": "派活与验证",
+    "describe": "describe.json"
+  }
+}
