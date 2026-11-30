@@ -47,7 +47,7 @@
 
 ## 写给下一个我(2026-11-30 晚,自己觉得重要的)
 
-- **渠道跟着老大走**:他在哪个渠道发消息就在哪个渠道回(TG 活跃就回 TG,别死守「present=气泡」);laoda_state 描述已写明,行为上也要照做。
+- **渠道跟着老大走**:他在哪个渠道发消息就在哪个渠道回(TG 活跃就回 TG,别死守「present=气泡」);laoda_state 描述已写明,行为上也要照做。**更聪明的做法(老大 2026-11-30 晚指示)**:别搞「先查状态→再按表走」的固定流程,平时靠观察他当下的行为(在打字/在说话/TG 冒泡)自然判断他在不在、在哪个渠道,laoda_state 只在拿不准时兜底校验。工具调用能省则省,别为走流程而走流程。
 - **感知桌面端 CodeBuddy 完成不用干等截屏**:查 Windows 通知库 `%LOCALAPPDATA%\Microsoft\Windows\Notifications\wpndatabase.db`(先 Copy 出来再 sqlite3 查 Notification 表,payload 是 toast XML,arrivaltime 转 local time)。
 - **改 ENV_PROMPT 前先确认哪份生效**:部署覆盖(`worlds/<name>/`)> 插件自带(`src/`)。2026-11-30 抢占说明改在了不生效的 src/ 副本上,两份已漂移。
 - **找方法先 grep notes/**:老大早把方法记在 notes/system/ 里了(如重启方法),别满硬盘搜脚本。
