@@ -82,9 +82,9 @@ OCR 心跳**不再**直读项目库、不再带 `[项目心跳]` 块（跨 World
 
 ## 6. 状态联动（一句话）
 
-- 老大 `away` → 自动模式，节点完成自动确认、自动推进
-- 老大 `present` → 协作模式，每节点等 `project_confirm`
-- 状态由 `laoda_state` 读权威值；通知渠道由 `notify_route` 决定，**它只决策，你投递**
+- `present` / `away` **只影响通知渠道，不影响项目推进**：调 `notify_route` 决定渠道（sensitive 不外发），它只决策、你投递
+- 项目推进由主控自己判断和调工具完成，没有「away 自动跑 / present 等确认」的隐式模式（旧 project-flow 已 DEPRECATED）
+- 状态由 `laoda_state` 读权威值，不靠猜
 
 ---
 

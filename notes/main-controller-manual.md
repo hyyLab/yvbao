@@ -86,7 +86,7 @@
 
 ### 2.2 旧 project-flow（默认关的 Fallback）
 
-- `project_flow_fallback.enabled` 默认 `false`；关时调 `project_tick` 返回 `fallback_disabled`。
+- `worlds.project-flow.fallbackEnabled` 默认 `false`；关时调 `project_tick` 返回 `fallback_disabled`。
 - 开启后也只有**主控显式调用 `project_tick`** 才跑旧判定/推进；定时器、事件监听一律不隐式触发。
 - 执行回执标 `executionMode:'fallback'` 并附判定证据。只读旧库不受限。
 - 与 `mc-flow` 启用互不连带。**日常流程不要用 Fallback**——用 dispatch + mc-flow。

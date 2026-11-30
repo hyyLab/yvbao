@@ -57,9 +57,8 @@
 
 ### 派活系统的坑(11-29 归档)
 
-30. **判定器(project-flow)关键词语义**:plan/final 用 allKw(只能配一个,配「确认」最稳),review 用 anyKw。judges 配置只在启动时读,改 config.json 后要重启(托盘右键「重新启动」,别 Stop-Process 硬杀)。
-31. **project-flow 心跳摘要可能过时**,派 CODE 单 prompt 以方案文档为准。
-32. **project-flow 自动重试会派自己的单**,可能和手动单撞车——重复任务让自动单自然失败。
+> 原 30/31/32 条是旧 project-flow 判定器/心跳/自动重试的坑，该插件已 DEPRECATED（fallbackEnabled:false），2026-11-30 删除。
+
 33. **派单时页面停留在旧回复,采集器会把旧回复捞进任务文件**——collect 读到旧内容别急着判,用 CDP 直读确认。
 34. **元宝无 GitHub 写凭据**,它贴全文我代推。git clone 走 https 会 TLS 报错,用 codeload.github.com tar.gz。
 35. **chatgpt-edge 派单需 9222 上唯一 chatgpt.com tab**,新开 tab 用 CDP `PUT /json/new?url=`。

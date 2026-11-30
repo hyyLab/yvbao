@@ -29,6 +29,6 @@
 - SCNet 输入框原始像素 (510, 617)；CodeBuddy 桌面端约 (786, 580)（窗口会挪，以截图为准）
 - 先逐台截图或用 `pet_cua_focus` 拉前台再定位，别只看一块屏
 
-##  captain 提醒
+## 派活前提醒
 
-派活前先 `dispatch_status --available` 看谁 OK（`AGENT_NOT_IN_PANEL` 就换人），只往 OK 的 agent 派。话术轮换，别对多个 agent 用同一句 prompt。
+派活前先确认目标 agent 可用（底层 `dispatch_task.py --available`；`dispatch_status` 只查任务状态，不查 agent 可用性）。`AGENT_NOT_IN_PANEL` 就换人。话术轮换，别对多个 agent 用同一句 prompt。

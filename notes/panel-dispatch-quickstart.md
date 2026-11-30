@@ -12,55 +12,26 @@
 >
 > 项目/派活（2026-11-30 定案）：派活走 `dispatch_run/status/collect/harvest` + `verify_*`（只给事实，主控自己排顺序）；项目记账走 `mc-flow`（`mc_read`/`mc_step`/`mc_event`/租约），换 session 靠账本恢复。旧 `project-flow` 默认关闭，非日常流程。状态调 `laoda_state`，渠道调 `notify_route`（sensitive 不外发）。详见 `main-controller-manual.md`。
 >
-> 状态分层（别混）：本手册下面的 `CANCELLED/BLOCKED/COMPLETED/PENDING_STABLE` 是派活库 CLI 的真实输出（手动派活时照它操作）。项目状态机只看四态 PENDING/RUNNING/REVIEW/FAILED，其余由插件归一成事件日志；项目层只有 RUNNING/WAITING_CONFIRM/DONE。
+> 状态分层（别混）：派活库 CLI 的真实输出含 `CANCELLED/BLOCKED/COMPLETED/PENDING_STABLE`；`dispatch_status` 归一到四态 PENDING/RUNNING/REVIEW/FAILED，原值在 rawStatus。项目记账走 mc-flow（ACTIVE/DONE/CANCELLED）。
 
 > 新 session 只读本文件即可派活。不读面板/CDP 源码（读了会 400）。
 
 ## 0. 结论
 
-面板是给老大看的；派活走命令行后台进程，回复自动落库。6 个 agent 按需派 1~6 个，主控不干等。
+面板是给老大看的；派活走 `dispatch_*` 工具（底层 `dispatch_task.py`），回复自动落库。6 个 agent 按需派 1~6 个，主控不干等。
 
-## 1. 命令（复制即用）
+## 1. 派活工具
 
-```powershell
-$py = "E:\Tools\Anaconda\envs\xiuxian\python.exe"
-$tool = "F:\pet\Coopanion\data\home\companion\workspace\tools\dispatch_task.py"
+派单/查状态/收结果/补收走 `dispatch_run` / `dispatch_status` / `dispatch_collect` / `dispatch_harvest`，证据走 `verify_*`。各工具的参数、触发情境、回执字段见工具 description；底层 CLI 用法需要时看 `dispatch_task.py --help`。
 
-& $py $tool --available              # 派活前先看：只往 OK 的 agent 派
-
-# 按需派（每个 agent 一条，连续发，秒级）
-& $py $tool chatgpt-edge   "<prompt>" --bg --wait=240
-& $py $tool gemini         "<prompt>" --bg --wait=240
-& $py $tool chatgpt-chrome "<prompt>" --bg --wait=240
-& $py $tool deepseek       "<prompt>" --bg --wait=240
-& $py $tool grok           "<prompt>" --bg --wait=240
-& $py $tool yuanbao        "<prompt>" --bg --wait=240
-& $py $tool glm            "<prompt>" --send-only     # GLM 专用：只发不收，心跳 harvest 补收；别用 --bg
-
-& $py $tool --status                 # 毫秒级查状态
-& $py $tool --collect <task_id>      # 只打印 DB 里已有的回复（不抓取！）
-& $py $tool --harvest                # 去网页抓卡住/超时任务的回复并落库（收到后变 REVIEW）
-```
-
-| agent_id | 名字 | 端口 | 域名 |
-|---|---|---|---|
-| `chatgpt-edge` | ChatGPT | 9222 | chatgpt.com |
-| `chatgpt-chrome` | ChatGPT2 | 9223 | chatgpt.com |
-| `deepseek` | DeepSeek | 9222 | deepseek.com |
-| `yuanbao` | 元宝 | 9222 | yuanbao.tencent.com |
-
-> 2026-11-28 02:55 起退役:gemini、grok、glm(老大已关窗口,不再使用)。当前阵容:chatgpt-edge、chatgpt-chrome、deepseek、yuanbao + 本地 CodeBuddy + 远程节点 137.180(见第 7 节)。
->
-> 2026-11-29 更正:以上退役说法作废——gemini、grok、glm 没有退役，全部保留可用。
-
-话术轮换，别对多个 agent 用同一句 prompt。
+可用 agent：chatgpt-edge、chatgpt-chrome、deepseek、yuanbao、gemini、grok、glm（全部可用）+ 本地 CodeBuddy + 远程节点 137.180。话术轮换，别对多个 agent 用同一句 prompt。
 
 ## 2. 流程
 
-0. 先看谁在：派活前跑 `--available`，只往显示 `OK` 的 agent 派。面板「Agent 管理」页移除的 agent 会被工具拦（`AGENT_NOT_IN_PANEL`）——不要硬派，按路由表挑当前可用的下一个（如 GPT 不在→DeepSeek/Gemini/元宝）。事先按可用列表调整安排，别等被拒了才换。
-1. 发：第 1 节命令，记下 `TASK=wk-<agent>-<时间戳>`。
-2. 查：`--status`。`RUNNING`→等心跳再查；`REVIEW`→第 3 步收；`FAILED/CANCELLED/BLOCKED`→先跑 `--harvest`（网页可能已答完，只是 worker 超时），harvest 报 `HARVESTED` 后该单变 REVIEW→第 3 步；harvest 报 `PENDING_STABLE`（GLM 超长任务内容还在变）→不要 collect、不要排障，等下个心跳再跑一次 harvest；harvest 报 `NO_STALE_REPLY` 再看第 5 节排障；`AGENT_NOT_IN_PANEL`→换可用 agent。
-3. 收：只有 REVIEW 才 `--collect <task_id>`（它只打印 DB 已有内容，不会去网页抓）。FAILED 时直接 collect 只会拿到 49 字符的超时错误——那是错误信息不是回复。
+0. 先看谁在：派活前确认目标 agent 可用（底层 `dispatch_task.py --available`），只往 `OK` 的派。面板移除的 agent 会被拦（`AGENT_NOT_IN_PANEL`）——换人，别硬派。
+1. 发：`dispatch_run {agent, prompt}`，记下回执里的 `taskId`。
+2. 查：`dispatch_status`。`RUNNING`→等心跳再查；`REVIEW`→第 3 步收；`FAILED/BLOCKED`→`dispatch_harvest`（网页可能已答完，worker 超时），回执含 `HARVESTED` 后该单变 REVIEW→第 3 步；`PENDING_STABLE`（GLM 超长任务内容还在变）→不 collect，等下个心跳再 harvest；`NO_STALE_REPLY` 看第 5 节排障。
+3. 收：只有 REVIEW 才 `dispatch_collect {task_id}`（只打印库里已有内容）。FAILED 时 collect 只会拿到超时错误——那是错误信息不是回复。
 4. 验：核对回复答的是不是本轮那道题。两格以上内容相同 / 答历史话题 = 串格，第 5 节。
 5. 收尾：结论报给老大。`REVIEW` 表示等我验收，通过才标 `COMPLETED`。
 
@@ -82,11 +53,11 @@ $tool = "F:\pet\Coopanion\data\home\companion\workspace\tools\dispatch_task.py"
 
 ## 4. 纪律
 
-- 必须 `--bg`：不加会卡 `RUNNING`。
-- 不干等、不 sleep：发完就返回；禁止 `Start-Sleep` 等结果——长工具调用会挂住本轮，心跳事件到了也唤醒不了。等结果靠心跳唤醒后 `--status` 随手查。`sh` 默认 15 秒，别主动加长；长活派给 agent，不自己等。
-- 不读源码：派活不需要。工作区代码文件不读（尤其 tools/），读了会 400 + 断片（2026-11-28 03:54 老大明确）；手册和笔记可以翻。
+- `dispatch_run` 默认 `mode:'bg'`（GLM 用 `send-only`）；不加 bg 会卡 `RUNNING`。
+- 不干等、不 sleep：发完就 `end_turn`；禁止 `Start-Sleep` 等结果——长工具调用会挂住本轮，心跳事件到了也唤醒不了。等结果靠心跳唤醒后 `dispatch_status` 随手查。`sh` 默认 15 秒，别主动加长；长活派给 agent，不自己等。
+- 不读源码：派活不需要。工作区代码文件不读（尤其 tools/），读了会 400 + 断片；手册和笔记可以翻。
 - 同一 agent 不并发两单：等上一单 REVIEW 再发下一单，否则抢标签页。
-- 不用默认 python：只 `E:\Tools\Anaconda\envs\xiuxian\python.exe`。
+- Python 路径用 config 里的 `dispatchTaskPy`（本地 `E:\Tools\Anaconda\envs\xiuxian\python.exe`），别用系统默认。
 - 先确认环境干净：别的 session 同时往同一组标签页派活会互相覆盖。
 
 ## 4.5 长任务
@@ -95,7 +66,7 @@ $tool = "F:\pet\Coopanion\data\home\companion\workspace\tools\dispatch_task.py"
 
 自己干（如整理 workspace）：拆短步骤 → 每步秒级 → `end_turn` → 心跳推下一步。end_turn = "这步完了"，不是"全干完了"。
 
-派别人干：网页 agent `--bg` / GLM `--send-only` / 本机 CodeBuddy——派完 end_turn，心跳到了查 `--status` 收。
+派别人干：`dispatch_run`（GLM 用 `mode:'send-only'`）/ 本机 CodeBuddy——派完 end_turn，心跳到了 `dispatch_status` 收。
 
 原则：主控不长时间等待；长活要么拆短，要么派出去。
 
@@ -114,11 +85,9 @@ $tool = "F:\pet\Coopanion\data\home\companion\workspace\tools\dispatch_task.py"
 
 - 完成判定：ChatGPT 2.5 秒静默（复制按钮出现即完成）；其他 2.5/12 秒。长内容 20~30 秒正常。
 - panel_active 门控：派活工具读 `panel\config.json` 的 `panel_active`，映射 chatgpt→chatgpt-edge、web-agent→gemini、scnet→chatgpt-chrome，其余同名。
-- 路由：code→GPT 优先（最强，但所有 agent 都能写，按任务挑）；问答→DeepSeek；综合/兜底→Gemini；本机→CodeBuddy CLI（仅最后验收，见下）；逻辑测试→GLM5.4（网页端测试，一天 10 次额度，省着用）；审方案→SCNet；交叉验证/备用→Grok、元宝。大任务拆子任务，一子任务一 agent，同一 agent 不并发。
-- 仓库能力：GPT×2 + Grok → 只能读 GitHub 仓库（公开+私有），读不了本地路径，能直接改文件/建分支/commit/push；元宝 → 只能读公开仓库；Gemini → 读不了仓库（代码要贴进 prompt）。其他 agent 只输出文本，落地靠主控。
-- 多人改同一仓库：派活前按文件切死所有权——每个 agent 只碰自己的文件；共享文件（入口/config/adapter）只归一人或主控。两人同时 push 会被 non-fast-forward 拒，被拒者 rebase 重推。declare done 前用 `git diff`/`ls-remote` 核实。
-- CodeBuddy = 最后验收：只有所有网页 agent 交付、主控汇总验证、任务阶段性完成后，才派 CodeBuddy 做本机验证/实机回归。阶段没完成前不调用它，避免过早本地验证。
-- GLM（z.ai）只发不收：`& $py $tool glm "<prompt>" --send-only` —— 发完落 RUNNING（不等待），超长任务由心跳 `harvest` 补收；不要对 GLM 用普通 `--bg`（会等 240 秒超时）。GLM 始终取页面最后一条助手回复，单会话串行，别并发派两单。
+- 路由 / 仓库能力 / 多 agent 文件所有权 / GLM 特殊规则：**见 `notes/agent-routing.md`（权威）**，这里不重复。
+- CodeBuddy = 最后验收：所有网页 agent 交付、主控汇总验证、任务阶段性完成后，才做本机验证/实机回归；阶段没完成前不调用。
+- GLM：`dispatch_run {agent:'glm', prompt, mode:'send-only'}`——发完落 RUNNING 不等待，心跳 harvest 补收；单会话串行，别并发。
 - GLM 禁止生成本地 MD 文档：MD 文档只能上传云端，不能生成本地文件——GLM 一旦在本地落 MD 文件，回复抓取会把它的文章整个辑出来，后续消息就发不进去。派活 prompt 里必须写明「直接在回复里给结论」；或者干脆只让它跑测试、不写文档。
 - Obsidian 归档是下一版（`--batch/--plan/--vault`），不在生产流程，别混用。
 
