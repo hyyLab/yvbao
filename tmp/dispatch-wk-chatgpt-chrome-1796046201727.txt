@@ -1,2 +1,0 @@
-STATE=REVIEW
-chatgpt-chrome 收到,工具正常

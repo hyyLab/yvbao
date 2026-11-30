@@ -1,2 +1,0 @@
-STATE=RUNNING
-[TIMEOUT_PENDING] worker 等待 240s 超时；网页可能仍在生成，等待心跳查岗
