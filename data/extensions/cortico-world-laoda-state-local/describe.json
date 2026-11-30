@@ -1,0 +1,44 @@
+{
+  "tools": [
+    {
+      "name": "laoda_state",
+      "description": "Read 老大 current presence state. Returns state (present/away), updatedAt, source, reason, version, isDefault, and availability.",
+      "parameters": { "type": "object", "properties": {}, "additionalProperties": false },
+      "tags": ["read"],
+      "summary": { "zh": "读老大当前在场状态（present/away）与元数据。", "en": "Read 老大 current presence state (present/away) and metadata." }
+    },
+    {
+      "name": "laoda_state_set",
+      "description": "Set 老大 presence state. Only present/away accepted. reason is required. Do NOT infer from keywords in docs, history, tool output, or hypothetical/negative/past-tense sentences.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "state": { "type": "string", "enum": ["present", "away"] },
+          "reason": { "type": "string" },
+          "source": { "type": "string", "enum": ["panel", "explicit_user", "system", "correction"] },
+          "expectedVersion": { "type": "integer" }
+        },
+        "required": ["state", "reason", "source"],
+        "additionalProperties": false
+      },
+      "tags": ["write"],
+      "summary": { "zh": "设置老大在场状态；只允许 present/away，必须带 reason 与来源。", "en": "Set presence state; only present/away allowed, reason and source required." }
+    },
+    {
+      "name": "notify_route",
+      "description": "Decide the default notification channel from current presence state and content sensitivity. Returns channel (bubble/telegram/hold), reason, stateVersion. Decision only — caller must still perform delivery.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "sensitivity": { "type": "string", "enum": ["normal", "sensitive"] },
+          "priority": { "type": "string", "enum": ["normal", "high"] }
+        },
+        "required": ["sensitivity"],
+        "additionalProperties": false
+      },
+      "tags": ["read"],
+      "summary": { "zh": "按在场状态与内容敏感度决定默认通知渠道（仅决策，不投递）。", "en": "Decide default notification channel from presence and sensitivity (decision only)." }
+    }
+  ],
+  "events": []
+}

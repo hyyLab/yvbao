@@ -1,0 +1,184 @@
+/**
+ * 老大状态 World：工具化读写、面板按钮、路由决策。
+ * 权威状态只有 present / away 两态；时间、来源、有效期、锁定等作为元数据。
+ */
+import { LaodaStateStore, STATE_PRESENT, STATE_AWAY, VALID_STATES } from './state.js';
+
+export const ID = 'laoda-state';
+export const LABEL = '老大状态';
+
+const TOOL_DECLS = [
+  {
+    name: 'laoda_state',
+    tags: ['read'],
+    description: 'Read 老大 current presence state. Returns state (present/away), updatedAt, source, reason, version, isDefault, and availability.',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'laoda_state_set',
+    tags: ['write'],
+    description:
+      'Set 老大 presence state. Only present/away accepted. reason is required. '
+      + 'Panel source is panel_manual equivalent; use source=explicit_user only for a clear first-person statement. '
+      + 'Do NOT infer from keywords in docs, history, tool output, or hypothetical/negative/past-tense sentences.',
+    parameters: {
+      type: 'object',
+      properties: {
+        state: { type: 'string', enum: VALID_STATES, description: 'present = 在屏幕前; away = 不在屏幕前.' },
+        reason: { type: 'string', minLength: 1, maxLength: 200, description: 'Why this state is being set (required).' },
+        source: {
+          type: 'string',
+          enum: ['panel', 'explicit_user', 'system', 'correction'],
+          description: 'panel = user clicked panel; explicit_user = clear user statement; system = verified system signal; correction = fix a wrong state.',
+        },
+        expectedVersion: { type: 'integer', minimum: 1, description: 'Optional CAS version to avoid concurrent overwrites.' },
+      },
+      required: ['state', 'reason', 'source'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'notify_route',
+    tags: ['read'],
+    description:
+      'Decide the default notification channel for a message from current presence state and content sensitivity. '
+      + 'Returns channel (bubble/telegram/hold), reason, stateVersion. This is a decision only — the caller must still perform delivery.',
+    parameters: {
+      type: 'object',
+      properties: {
+        sensitivity: {
+          type: 'string',
+          enum: ['normal', 'sensitive'],
+          description: 'normal = ordinary content; sensitive = passwords, source code, private data, or anything not safe to send externally.',
+        },
+        priority: { type: 'string', enum: ['normal', 'high'], description: 'Message priority. Default normal.' },
+      },
+      required: ['sensitivity'],
+      additionalProperties: false,
+    },
+  },
+];
+
+function textOf(result) {
+  return JSON.stringify(result, null, 2);
+}
+
+export class LaodaStateWorld {
+  id = ID;
+  label = LABEL;
+
+  constructor({ cfg, dataDir, timezone }) {
+    this.cfg = cfg;
+    this.dataDir = dataDir;
+    this.timezone = timezone;
+    this.host = null;
+    this.store = new LaodaStateStore(dataDir);
+  }
+
+  envPromptVars() {
+    return {};
+  }
+
+  tools() {
+    const handlers = {
+      laoda_state: async () => textOf(await this.store.snapshot()),
+      laoda_state_set: async (args) => textOf(await this.store.setIdempotent({
+        state: args.state,
+        source: args.source,
+        reason: String(args.reason ?? ''),
+        expectedVersion: args.expectedVersion ?? null,
+      })),
+      notify_route: async (args) => textOf(await this.route({
+        sensitivity: args.sensitivity,
+        priority: args.priority ?? 'normal',
+      })),
+    };
+    return TOOL_DECLS.map((decl) => ({ ...decl, handler: handlers[decl.name] }));
+  }
+
+  async route({ sensitivity, priority }) {
+    const snap = await this.store.snapshot();
+    if (!snap.ok) {
+      return { channel: 'hold', reason: 'state unavailable', stateVersion: null, failed: true };
+    }
+    if (sensitivity === 'sensitive') {
+      return {
+        channel: 'bubble',
+        reason: 'sensitive content must not be auto-sent to external channel',
+        stateVersion: snap.version,
+      };
+    }
+    if (snap.state === 'away') {
+      return { channel: 'telegram', reason: 'away -> telegram', stateVersion: snap.version };
+    }
+    return { channel: 'bubble', reason: 'present -> bubble', stateVersion: snap.version };
+  }
+
+  async start(host) {
+    this.host = host;
+    await this.store.load();
+    this.host?.log?.info?.('[laoda-state] 状态插件已启动');
+  }
+
+  async stop() {
+    this.host = null;
+  }
+
+  configGroup() {
+    return {
+      id: `world:${ID}`,
+      owner: `world:${ID}`,
+      schema: {
+        type: 'object',
+        title: '老大状态',
+        description: '权威状态只有 present / away；时间、来源、有效期等作为元数据。',
+        properties: {
+          [`worlds.${ID}.enabled`]: { type: 'boolean', title: '启用', 'x-hot': true },
+        },
+      },
+    };
+  }
+
+  webUi() {
+    const readState = async () => {
+      const snap = await this.store.snapshot();
+      return {
+        state: snap.state,
+        stateLabel: snap.state === STATE_AWAY ? '不在屏幕前' : '在屏幕前',
+        updatedAt: snap.updatedAt ?? null,
+        source: snap.source ?? null,
+        reason: snap.reason ?? null,
+        version: snap.version ?? null,
+        isDefault: snap.isDefault ?? null,
+        ok: snap.ok,
+        reasonUnavailable: snap.ok ? null : snap.reason,
+      };
+    };
+    return {
+      config: [this.configGroup()],
+      lamps: [{
+        label: '老大状态',
+        state: 'online',
+        hint: '权威状态：present / away',
+      }],
+      panels: [{
+        id: 'presence',
+        title: '老大当前状态',
+        description: '两个按钮是幂等设置，不是开关翻转。点击会走和 laoda_state_set 相同的校验与审计。',
+      }],
+      invoke: async (panel, method) => {
+        if (panel !== 'presence') throw new Error(`未知面板: ${panel}`);
+        if (method === 'get') return readState();
+        if (method === 'present') {
+          await this.store.setIdempotent({ state: STATE_PRESENT, source: 'panel', reason: 'panel_manual: present' });
+          return readState();
+        }
+        if (method === 'away') {
+          await this.store.setIdempotent({ state: STATE_AWAY, source: 'panel', reason: 'panel_manual: away' });
+          return readState();
+        }
+        throw new Error(`未知方法: ${method}`);
+      },
+    };
+  }
+}
