@@ -1,10 +1,10 @@
 # Remote node 137.180 (2026-11-29)
 
 ## Basic info
-- IP: 192.168.137.180 (hotspot subnet, this machine is 192.168.137.1 hotspot host)
-- Hostname: DESKTOP-5SP9K0H
+- IP: <LAN-NODE-IP> (hotspot subnet, this machine is <LAN-HOST-IP> hotspot host)
+- Hostname: <LAN-NODE-HOSTNAME>
 - Account: TR
-- Connect: `ssh -i C:\Users\Haoyuan\.ssh\id_ed25519_tr TR@192.168.137.180 <cmd>`
+- Connect: `ssh -i C:\Users\Haoyuan\.ssh\<SSH-KEY-FILE> TR@<LAN-NODE-IP> <cmd>`
 
 ## Server status (verified)
 - sshd service Running, auto-start, listening 0.0.0.0:22
@@ -39,9 +39,9 @@ Add 137.180 to the compute pool: agents can run there, messages/tasks fetched fr
 - **WSL 3.0.5**：功能启用后内核没装，`wsl --install --no-distribution` 在 SSH 会话里不生效；从 GitHub 下 msi（那台直连超时，本机下载后 scp 过去）静默安装成功。
 - **Docker Desktop 29.9.3**：静默安装 `install --quiet --accept-license` 成功；启动后 `docker info` 正常。
 - **凭证报错绕过**：SSH 会话里 `docker pull` 报 "error getting credentials"（credsStore desktop 在非桌面会话起不来）。改用 `docker save` 本机导出 postgres:16（164MB）→ scp → `docker load`，绕开 pull。
-- **PostgreSQL 16 容器**：`astock-pg`，端口 5432，密码 astock_dev，数据卷 F:\astock-pg-data，--restart unless-stopped。init 需约 1 分钟，别急着 exec。
+- **PostgreSQL 16 容器**：`astock-pg`，端口 5432，密码 <REDACTED-PG-PASSWORD>，数据卷 F:\astock-pg-data，--restart unless-stopped。init 需约 1 分钟，别急着 exec。
 - **数据灌入**：本机 `pg_dump -Fc`（45.7MB）→ scp → docker cp → pg_restore，库 321MB。验证：DailyStock 69088 条，2025-12-30 ~ 2026-11-27，与本机一致。
-- **本机连远程库**：`docker run --rm -e PGPASSWORD=astock_dev postgres:16 psql -h 192.168.137.180 ...` 通。注意表名大小写敏感（"DailyStock" 要带引号，PowerShell 里引号转义麻烦，用 sql 文件 + docker cp 最稳）。
+- **本机连远程库**：`docker run --rm -e PGPASSWORD=<REDACTED-PG-PASSWORD> postgres:16 psql -h <LAN-NODE-IP> ...` 通。注意表名大小写敏感（"DailyStock" 要带引号，PowerShell 里引号转义麻烦，用 sql 文件 + docker cp 最稳）。
 - 137.180 定位：**算力节点**，以后回测/批量计算跑它，本机只收结果。
 - 老大新增需求：**每日信号扫描器**（收盘后跑全部战法 → 推 Telegram 信号清单：标的/战法/介入价/止损/目标），记入趋势战法项目最终交付形态。
 - 老大亲授第 5 条趋势候选：涨停启动→趋势延续（1 个月 ≥2 板 + 筹码集中度>15 或 20 日涨幅>20%），已记 notes/astock/trend-strategy-candidates.md。待查：腾讯自选股「筹码集中度」的量化算法。

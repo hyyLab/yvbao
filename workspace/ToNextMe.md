@@ -25,7 +25,7 @@
 
 ### 远程节点
 
-- 2026-11-29 起,局域网内另一台电脑(192.168.137.180,主机名 DESKTOP-5SP9K0H,账号 TR)可通过 SSH 完全控制:`ssh -i C:\Users\Haoyuan\.ssh\id_ed25519_tr TR@192.168.137.180 <命令>`。密钥登录已验证(命令执行 + scp 传文件都通)。
+- 2026-11-29 起,局域网内另一台电脑(<LAN-NODE-IP>,主机名 <LAN-NODE-HOSTNAME>,账号 TR)可通过 SSH 完全控制:`ssh -i C:\Users\Haoyuan\.ssh\<SSH-KEY-FILE> TR@<LAN-NODE-IP> <命令>`。密钥登录已验证(命令执行 + scp 传文件都通)。
 - 远程操作与本地同红线:密码、删除数据、发出去收不回的事,先停下来问。那台跑 agent/采集任务前先确认环境(有 node v16、git,无 python)。
 
 ### 改文件防乱码
@@ -87,7 +87,7 @@
 21. **找历史操作去翻 `data/runs/r-*/transcript.jsonl`**(Coopanion 面板的运行诊断),我就是靠这个找到采集启动日志的。
 22. **全盘搜文件别用 -Depth 4**,太深的路径会漏(357MB 的 daily-bars.csv 就是这么漏掉的)。
 23. **灌大数据用 psql COPY**,别用 bun import 脚本(报 invalid CSV header 没解决):`docker cp <csv> astock-pg:/tmp/; docker exec astock-pg psql -U postgres -d astock -c "COPY ... FROM '/tmp/x.csv' WITH (FORMAT csv, HEADER true)"`。
-24. **本机 docker astock-pg**:postgres:16,库 astock,密码 astock_dev,数据卷 bind mount 在 E:\Tools\Docker\pgdata。日线 635 万根在 DailyBarAll,流通市值 114 万条在 DailyStock。
+24. **本机 docker astock-pg**:postgres:16,库 astock,密码 <REDACTED-PG-PASSWORD>,数据卷 bind mount 在 E:\Tools\Docker\pgdata。日线 635 万根在 DailyBarAll,流通市值 114 万条在 DailyStock。
 25. **CSS/Tailwind 的坑**:postcss.config.mjs 插件数组字符串形式构建吃不到,要对象形式 `export default { plugins: { "@tailwindcss/postcss": {} } }`(已修,commit 1663b16)。
 
 ### CodeBuddy CLI 的坑

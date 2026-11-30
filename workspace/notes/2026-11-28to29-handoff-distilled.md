@@ -23,7 +23,7 @@
 
 ## 四、远程节点（11-29 新增）
 
-- 192.168.137.180（DESKTOP-5SP9K0H，账号 TR）SSH 已打通：密钥登录、命令执行、scp 全通过。
+- <LAN-NODE-IP>（<LAN-NODE-HOSTNAME>，账号 TR）SSH 已打通：密钥登录、命令执行、scp 全通过。
 - 详见 notes/remote-node-137-180.md。用途：纳入算力池，小弟可跑那台，具体角色待定。
 
 ## 五、规矩（仍有效）
