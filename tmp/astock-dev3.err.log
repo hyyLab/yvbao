@@ -16,3 +16,5 @@ F:\astock-src\.next\dev\server\chunks\[root-of-the-server]__75ba52cf._.js:2458:8
   2457 }
 → 2458 for (const batch of chunk(dailyStockRows, 400))dbOps.push((tx)=>tx.dailyStock.createMany(
 Unique constraint failed on the fields: (`tradeDate`,`stockCode`)
+⚠ Cross origin request detected from 100.119.83.7 to /_next/* resource. In a future major version of Next.js, you will need to explicitly configure "allowedDevOrigins" in next.config to allow this.
+Read more: https://nextjs.org/docs/app/api-reference/config/next-config-js/allowedDevOrigins
